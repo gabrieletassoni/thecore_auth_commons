@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.8.3] - 2026-11-30
+
+### Security
+- **OAuth starts only with a POST** (GitHub #9). The request phase (`/users/auth/:provider`) no longer accepts GET: `config/initializers/omniauth.rb` dropped `allowed_request_methods = [:get, :post]` and `silence_get_warning`, back to OmniAuth 2's default. The CSRF check on the start (omniauth-rails_csrf_protection, from thecore_ui_commons) covers POST only, so with GET any page could start a sign-in in a visitor's browser. **Hosts:** Devise's "Sign in with …" button is already a POST with the token and keeps working; a custom link to `/users/auth/:provider` must become a `button_to` or a form with the authenticity token. Callbacks are unchanged.
+
 ## [3.8.2] - 2026-11-26
 
 ### Fixed

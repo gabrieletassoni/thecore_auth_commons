@@ -25,7 +25,7 @@ Provides authentication and role-based authorization for Rails applications in t
 | `BASE_DOMAIN` | `example.com` | Used to build the default admin email at seed time |
 | `ADMIN_PASSWORD` | — (random) | First admin's password at seed time; when unset the seed generates a random one and writes it to `storage/admin_initial_password` (see Seeding) |
 
-OmniAuth providers are registered only when their respective env vars are all present.
+OmniAuth providers are registered only when their respective env vars are all present. A sign-in with a provider starts only with a POST carrying the CSRF token (`/users/auth/:provider`): Devise's "Sign in with …" button does that; a custom link must be a `button_to` or a form.
 
 ## Authorization model
 
