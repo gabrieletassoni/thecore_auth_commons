@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.10.0] - 2026-12-05
+
+### Changed
+- `BackgroundLdapImportJob` takes its queue from `ThecoreBackgroundJobs.queue_name(:default)` (still chosen at each enqueue) instead of its own copy of the rule: same `<COMPOSE_PROJECT_NAME>_default` / `notset_default`. `thecore_background_jobs ~> 3.2` is now a declared dependency (hosts already had it through `thecore_backend_commons`; no cycle). **Hosts:** nothing to change.
+
 ## [3.9.1] - 2026-12-05
 
 ### Fixed
