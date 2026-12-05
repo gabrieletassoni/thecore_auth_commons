@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.9.1] - 2026-12-05
+
+### Fixed
+- `BackgroundLdapImportJob` picks its queue at each enqueue: `<COMPOSE_PROJECT_NAME>_default`, `notset_default` when unset (thecore ADR 0017). Before, the name was fixed when the class loaded and without the variable it landed on `_default`, which the Solid Queue worker never polls. Installations that set the variable see no change.
+
 ## [3.9.0] - 2026-12-05
 
 ### Changed
