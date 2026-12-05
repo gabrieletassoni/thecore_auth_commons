@@ -1,6 +1,6 @@
 class BackgroundLdapImportJob < ApplicationJob
-    # Chosen at each enqueue: the queues the Solid Queue worker polls (= ThecoreBackgroundJobs.queue_name(:default)).
-    queue_as { "#{ENV["COMPOSE_PROJECT_NAME"].presence || "notset"}_default" }
+    # Chosen at each enqueue: the queue the Solid Queue worker polls (thecore ADR 0017).
+    queue_as { ThecoreBackgroundJobs.queue_name(:default) }
   
     def perform
         ThecoreAuthCommons.import_ldap_users_task

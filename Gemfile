@@ -30,3 +30,7 @@ gem 'activerecord-nulldb-adapter', '~> 1.0'
 
 # JUnit XML report in CI (test/support/junit_report.rb, only when JUNIT_REPORT_DIR is set).
 gem "minitest-reporters", "~> 1.8"
+
+# The asset pipeline every host has: thecore_background_jobs' jobs monitor (Mission Control – Jobs)
+# configures config.assets when the dummy app boots.
+gem "sprockets-rails"
