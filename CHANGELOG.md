@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **The failed-login limit no longer uses Redis** (GitHub #11, thecore ADR 0017 stage 2). `LoginFailureThrottle` keeps its counters in memory (`ActiveSupport::Cache::MemoryStore`, thread-safe, keys still expire after 2 minutes), exact because every installation runs one Puma process; a restart resets them. `REDIS_URL` and `THECORE_LOGIN_THROTTLE_REDIS_URL` are no longer read, so the limit also works when Redis is down (before, it failed open). Same limit, same window, same 401/429 responses. **Hosts:** nothing to change; `THECORE_LOGIN_THROTTLE_REDIS_URL` can be removed from env files. This gem never depended on the `redis` gem; a host can drop its own `redis` gem once `thecore_backend_commons` ships Solid Cable (thecore_backend_commons#11) and nothing else of its own uses it (`thecore_background_jobs`' first-boot import uses `redis-client`).
+
 ## [3.8.3] - 2026-11-30
 
 ### Security

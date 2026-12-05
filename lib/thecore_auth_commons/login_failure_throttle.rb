@@ -16,9 +16,9 @@ module ThecoreAuthCommons
   # X-Forwarded-For sent straight to Puma by anyone, so each forged address would get its own count. A failure is only known from the
   # response, which is why this is a middleware and not a rack-attack rule.
   #
-  # Counters live in a Redis store of their own (THECORE_LOGIN_THROTTLE_REDIS_URL, else REDIS_URL),
-  # shared by every process; without Redis, in memory per process; in the test environment nowhere. If Redis is down the limit
-  # fails open: logins go on as before.
+  # Counters live in memory (ActiveSupport::Cache::MemoryStore, thread-safe, keys expire after two
+  # periods), in the test environment nowhere. Exact because every installation runs one Puma
+  # process (thecore ADR 0017, stage 2: no Redis); a restart resets them, which is accepted.
   class LoginFailureThrottle
     DEFAULT_LIMIT = 20
     PERIOD = 60 # seconds
@@ -27,12 +27,15 @@ module ThecoreAuthCommons
     LOGIN_POST_PATH = %r{\A/(users/sign_in|api/v\d+/authenticate)(\.json)?/?\z}
     OAUTH_CALLBACK_PATH = %r{\A/users/auth/[^/]+/callback/?\z}
     SIGN_IN_REDIRECT_PATH = %r{/users/sign_in/?\z}
+    STORE_LOCK = Mutex.new
 
     class << self
       attr_writer :store
 
+      # Built once: the first requests of a process arrive on several Puma threads at the same time,
+      # and two stores would split the count.
       def store
-        @store ||= build_store
+        @store || STORE_LOCK.synchronize { @store ||= build_store }
       end
 
       def limit
@@ -47,19 +50,6 @@ module ThecoreAuthCommons
         # there nothing is counted unless a test sets a store (as this gem's own tests do).
         return ActiveSupport::Cache::NullStore.new if Rails.env.test?
 
-        url = ENV["THECORE_LOGIN_THROTTLE_REDIS_URL"].presence || ENV["REDIS_URL"].presence
-        return ActiveSupport::Cache::MemoryStore.new if url.nil?
-
-        require "redis"
-        ActiveSupport::Cache::RedisCacheStore.new(
-          url: url, namespace: "thecore:login_failures",
-          connect_timeout: 0.5, read_timeout: 0.5, write_timeout: 0.5, reconnect_attempts: 0,
-          error_handler: ->(method:, returning:, exception:) {
-            Rails.logger.warn("[LoginFailureThrottle] Redis #{method} failed, not limiting: #{exception.class}: #{exception.message}")
-          }
-        )
-      rescue LoadError
-        Rails.logger.warn("[LoginFailureThrottle] the redis gem is missing: counting in memory, per process")
         ActiveSupport::Cache::MemoryStore.new
       end
     end
