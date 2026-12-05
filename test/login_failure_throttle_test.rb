@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # Per-IP limit on failed logins (host Odoo #6052, R6 of host docs/research/admin-access-strong-security.md).
 # Only failures count, so users behind one NAT or an integration that signs in often never meet it
@@ -134,6 +135,47 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     web_login PASSWORD, ip: ATTACKER
 
     assert_redirected_to root_path
+  end
+
+  # S2.2 (thecore_background_jobs#5, ADR 0017): no Redis, every installation runs one Puma process.
+  test "outside the test environment the limit triggers with no Redis available" do
+    ThecoreAuthCommons::LoginFailureThrottle.store = nil
+    log = StringIO.new
+    logger = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(log)
+
+    with_env("REDIS_URL" => "redis://127.0.0.1:1/0", "THECORE_LOGIN_THROTTLE_REDIS_URL" => "redis://127.0.0.1:1/0") do
+      Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("production")) do
+        20.times do
+          web_login "wrong", ip: ATTACKER
+          assert_response :unauthorized
+        end
+
+        web_login PASSWORD, ip: ATTACKER
+      end
+    end
+
+    assert_response :too_many_requests
+    assert_no_match(/redis/i, log.string, "the throttle never looks for Redis")
+  ensure
+    Rails.logger = logger
+  end
+
+  test "failures from concurrent requests are all counted (one process, many Puma threads)" do
+    ThecoreAuthCommons::LoginFailureThrottle.store = nil
+    wrong_password = ->(_env) { [401, {}, ["unauthorized"]] }
+    throttle = ThecoreAuthCommons::LoginFailureThrottle.new(wrong_password)
+    attempt = -> { throttle.call(Rack::MockRequest.env_for("/users/sign_in", method: "POST", "REMOTE_ADDR" => ATTACKER)).first }
+
+    statuses = nil
+    with_env("THECORE_LOGIN_FAILURES_PER_MINUTE" => "40", "REDIS_URL" => "redis://127.0.0.1:1/0") do
+      Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("production")) do
+        40.times.map { Thread.new { attempt.call } }.each(&:join)
+        statuses = [attempt.call, attempt.call]
+      end
+    end
+
+    assert_equal [429, 429], statuses
   end
 
   private
