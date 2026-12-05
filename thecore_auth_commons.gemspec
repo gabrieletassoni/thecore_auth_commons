@@ -42,6 +42,9 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'activerecord-nulldb-adapter', '~> 1.0'
   
   spec.add_dependency "thecore_settings", "~> 3.1" # 3.1.0: write-only Secret settings
+  # Queue names (ThecoreBackgroundJobs.queue_name) for BackgroundLdapImportJob; no cycle: it depends
+  # only on solid_queue, mission_control-jobs, thecore_settings and redis-client.
+  spec.add_dependency "thecore_background_jobs", "~> 3.2"
 
   # Testing
   spec.add_development_dependency "simplecov", "~> 0.22"
@@ -57,4 +60,6 @@ Gem::Specification.new do |spec|
   # don't exist and boot fails with NoMethodError.
   spec.add_development_dependency "actionmailer"
   spec.add_development_dependency "activestorage"
+  # thecore_background_jobs' queues initializer sets config.action_mailbox's queues, as in every host.
+  spec.add_development_dependency "actionmailbox"
 end
