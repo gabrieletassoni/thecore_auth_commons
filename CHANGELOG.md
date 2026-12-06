@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.11.0] - 2026-12-06
+
+### Changed
+- On the ATOM CI line `atom-ci/v3` (thecore_auth_commons#12, thecore ADR 0011-0016): lint (rubocop on the shared base, offences frozen in `.rubocop_todo.yml` on 2026-12-06), the Dummy app suite on PostgreSQL with a SimpleCov floor (`.coverage-floor.yml`), brakeman and bundler-audit, the gem SBOM (CycloneDX, attached to this GitHub release with its `.sha256`) and the blocking licence gate, at every push, at release and nightly. Replaces the old test-and-publish workflow.
+- The gemspec declares `rails >= 8.1, < 8.2`: Rails 7.2 is no longer supported (every release/3 host is on Rails 8.1). The Gemfile holds only `gemspec` and the dev/test gems; the gemspec's development dependencies (simplecov, database_cleaner, factory_bot, rubocop, rubocop-rspec, pg, actionmailer, activestorage, actionmailbox) are gone.
+- `LoadRoutesBeforeWarden` calls `reload_routes_unless_loaded` unconditionally: the Rails 7.2 branch (no lazy routes) is gone with Rails 7.2.
+- The Dummy app's test database is `THECORE_AUTH_COMMONS_TEST_DB` (default `thecore_auth_commons_test`), created and migrated by the test helper.
+
+### Added
+- The MIT licence: `LICENSE` and `spec.license = "MIT"` (thecore_auth_commons#10).
+- `docs/BEHAVIOUR_INVENTORY.md`, empty, with the classification of the optional integrations (thecore ADR 0014).
+
 ## [3.10.0] - 2026-12-05
 
 ### Changed
