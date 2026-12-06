@@ -25,7 +25,7 @@ New behaviour starts as `confirmed` entries in `docs/BEHAVIOUR_INVENTORY.md` (th
 - **test**: `rake test` on PostgreSQL (no Redis), with SimpleCov line + branch coverage; it fails below `.coverage-floor.yml`, which is raised by hand only (after each Behaviour inventory seam lands).
 - **security**: brakeman (blocking) and bundler-audit (blocking at release and nightly). Accepted findings go in `config/brakeman.ignore` (each with a note) or `.bundler-audit.yml` (each with an expiry and a note); there are none today.
 - **sbom**: the gem SBOM (CycloneDX JSON 1.7) and its `.sha256`.
-- **licences**: the licence report on the SBOM, **report-only** until every runtime dependency declares an allowed licence (thecore_settings#23 is the one open); then set `licence-gate: blocking` under `with:` in the caller. This gem declares MIT (`LICENSE`).
+- **licences**: the licence gate on the SBOM, **blocking** (`licence-gate: blocking` in the caller): this gem (MIT, `LICENSE`) and every runtime dependency must declare a licence the Licence policy allows (thecore ADR 0015); an accepted exception goes in `.licence-exceptions.yml`, with a note.
 
 Release: bump `lib/thecore_auth_commons/version.rb` (and `CHANGELOG.md`) and push to `release/3`. The line's publish job runs only on `release/3`, only when every job above is green and only for a version with no tag yet: it verifies the SBOM, pushes the gem to RubyGems.org, tags it and creates the GitHub release with the SBOM, its `.sha256` and the JUnit report attached. Then, in each host app, `bundle update thecore_auth_commons --conservative` and commit `Gemfile.lock` together with the moved submodule pointer.
 
