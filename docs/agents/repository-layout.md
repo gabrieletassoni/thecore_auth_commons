@@ -44,3 +44,9 @@ db/
     20251216110301_add_ldap_match_fields_to_ldap_server.rb
     20251216111217_add_code_to_ldap_server.rb
 ```
+
+Root files of the ATOM CI line (thecore ADR 0011, 0012): `.github/workflows/gempush.yml` (thin caller
+of `atom-ci/v3`), `.rubocop.yml` + `.rubocop` + `.rubocop_todo.yml` (lint on the line's base, frozen
+2026-12-06), `.coverage-floor.yml`, `Rakefile` (`rake test`), `Gemfile` (`gemspec` + dev/test gems),
+`LICENSE` (MIT), `docs/BEHAVIOUR_INVENTORY.md`. Tests: `test/*_test.rb` against the Dummy app
+`test/dummy` (PostgreSQL), `test/support/junit_report.rb`.
