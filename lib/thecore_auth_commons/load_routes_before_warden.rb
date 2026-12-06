@@ -8,8 +8,7 @@ module ThecoreAuthCommons
   # a sign-in that was the process's first request was refused with the right password.
   #
   # The routes still load on the first request, just one middleware earlier. Once loaded, and with
-  # eager_load (production loads them at boot), reload_routes_unless_loaded returns at once. Rails
-  # 7.2 draws the routes at boot and has no reload_routes_unless_loaded: nothing to do there.
+  # eager_load (production loads them at boot), reload_routes_unless_loaded returns at once.
   class LoadRoutesBeforeWarden
     def initialize(app, application)
       @app = app
@@ -17,7 +16,7 @@ module ThecoreAuthCommons
     end
 
     def call(env)
-      @application.reload_routes_unless_loaded if @application.respond_to?(:reload_routes_unless_loaded)
+      @application.reload_routes_unless_loaded
       @app.call(env)
     end
   end
