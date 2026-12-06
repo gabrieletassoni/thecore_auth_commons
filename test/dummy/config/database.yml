@@ -1,6 +1,7 @@
 # Postgres only: thecore_auth_commons, like every Thecore gem and host app, targets Postgres
-# exclusively, so tests never run on SQLite. config/boot.rb swaps DATABASE_URL's database name
-# (keeping its server/credentials) for this gem's own per-environment database below.
+# exclusively, so tests never run on SQLite. The test database name comes from
+# THECORE_AUTH_COMMONS_TEST_DB, so parallel runs use their own databases on the same server; the
+# test helper creates and migrates it. config/boot.rb points DATABASE_URL at the same name.
 default: &default
   adapter: postgresql
   encoding: unicode
@@ -16,7 +17,7 @@ development:
 
 test:
   <<: *default
-  database: thecore_auth_commons_test
+  database: <%= ENV.fetch("THECORE_AUTH_COMMONS_TEST_DB", "thecore_auth_commons_test") %>
 
 production:
   <<: *default
