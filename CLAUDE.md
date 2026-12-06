@@ -18,9 +18,10 @@ Rails engine that provides authentication (Devise: local, LDAP, OAuth2) and data
 | Topic | File |
 | --- | --- |
 | Full file tree | `docs/agents/repository-layout.md` |
+| Behaviour inventory, Optional integrations (ADR 0013/0014) | `docs/BEHAVIOUR_INVENTORY.md` |
 | Ability layers, permission order, multiple roles, `can`/`cannot` | `docs/agents/authorization.md` |
 | Login flow, LDAP group → role, OAuth2 `check_user`, seeds/first admin, LdapServer removal, Devise 5, routes before Warden, failed-login limit, write-only `admin_password` | `docs/agents/authentication.md` |
-| No upward references, Postgres test setup, gem publish workflow, security scanning | `docs/agents/testing-ci-and-security.md` |
+| No upward references, Postgres test setup, ATOM CI line and release, security scanning | `docs/agents/testing-ci-and-security.md` |
 | Tickets (GitHub Issues), triage labels, glossary/ADR layout | `docs/agents/issue-tracker.md`, `triage-labels.md`, `domain.md` |
 
 ## Key conventions
@@ -37,15 +38,17 @@ Rails engine that provides authentication (Devise: local, LDAP, OAuth2) and data
 - **Routes load before Warden** (`LoadRoutesBeforeWarden`, 3.8.2): with lazy routes (Rails 8, eager_load off) the first request's Warden had no Devise strategy, so the first sign-in of a process was refused; keep it right before `Warden::Manager` (`docs/agents/authentication.md`).
 - **`LdapServer#admin_password` is write-only**: never serialized, not ransackable, RailsAdmin `:password` field; never add a path that returns it (`docs/agents/authentication.md`).
 - **LdapServer destroy keeps its users** (turns them into local users); never destroy them (`docs/agents/authentication.md`).
-- **`BackgroundLdapImportJob` queue**: `queue_as { ThecoreBackgroundJobs.queue_name(:default) }` (block form, `<COMPOSE_PROJECT_NAME>_default`, `notset_default` when unset: the only queue the Solid Queue worker polls, thecore ADR 0017). `thecore_background_jobs` is a runtime dependency (3.10.0; no cycle: it depends only on solid_queue, mission_control-jobs, thecore_settings, redis-client), so the dummy app loads its engine too: hence `actionmailbox` (dev dependency), `sprockets-rails` (Gemfile) and `test/dummy/app/assets/config/manifest.js`.
+- **`BackgroundLdapImportJob` queue**: `queue_as { ThecoreBackgroundJobs.queue_name(:default) }` (block form, `<COMPOSE_PROJECT_NAME>_default`, `notset_default` when unset: the only queue the Solid Queue worker polls, thecore ADR 0017). `thecore_background_jobs` is a runtime dependency (3.10.0; no cycle: it depends only on solid_queue, mission_control-jobs, thecore_settings, redis-client, cancancan), so the dummy app loads its engine too: hence `sprockets-rails` (Gemfile, a host contract) and `test/dummy/app/assets/config/manifest.js`.
 - **No upward references**: this is the lowest Thecore layer: it must never reference gems above it (`model_driven_api`, `rails_admin` via `thecore_ui_rails_admin`); `test/eager_load_test.rb` guards it.
-- **Postgres only**, never SQLite. `test/dummy/config/boot.rb` rewrites `DATABASE_URL`'s database name so tests never touch the host's dev DB.
-- **Gem publish**: `.github/workflows/gempush.yml` runs the test suite (PostgreSQL 15, Ruby 3.3, JUnit report kept as the `junit` artifact) on every push and pull request on `release/3`; on a push its `publish` job runs only when the tests are green, and only for a version in `lib/*/version.rb` with no tag yet: it pushes the gem to RubyGems, then tags it and creates the GitHub release with the JUnit report attached. If a rerun finds the version already on RubyGems (the tag push failed after the gem push), it skips the push and creates the tag and the release. A red test never publishes. Keep its `on: push` trigger scoped to `release/3`.
+- **Postgres only**, never SQLite, never Redis. `test/dummy/config/boot.rb` rewrites `DATABASE_URL`'s database name (`THECORE_AUTH_COMMONS_TEST_DB` in test) so tests never touch the host's dev DB.
+- **Behaviour inventory** (`docs/BEHAVIOUR_INVENTORY.md`, thecore ADR 0013): new behaviour starts as `confirmed` entries, tests named after the entry id. No code for a gem outside the gemspec's dependency closure (ADR 0014): see its Optional integrations table.
+- **CI = the ATOM CI line**: `.github/workflows/gempush.yml` is only a thin caller of `gabrieletassoni/thecore/.github/workflows/atom-ci.yml@atom-ci/v3` (lint on the frozen `.rubocop_todo.yml`, tests with the `.coverage-floor.yml` floor, brakeman + bundler-audit, SBOM, licence report; publish to RubyGems only on `release/3`, all green, new version). Gemfile = `gemspec` + dev/test gems, `rails >= 8.1, < 8.2` in the gemspec, no `Gemfile.lock` committed (`docs/agents/testing-ci-and-security.md`).
 - **Secret push protection**: if it fires on a real secret, remove it from the commit and rotate the secret; never bypass it.
 
 ## Commands
 
-- One-time setup: `cd test/dummy && RAILS_ENV=test bin/rails db:create`. Run the suite with `bin/test` from the gem root; `JUNIT_REPORT_DIR=tmp/junit bin/test` also writes the JUnit XML, as CI does.
+- Suite: `THECORE_AUTH_COMMONS_TEST_DB=thecore_auth_commons_test_<branch> bundle exec rake test` (the helper creates and migrates the database; `bin/test <file>` for one file); `JUNIT_REPORT_DIR=tmp/junit` also writes the JUnit XML, as CI does.
+- Lint: rubocop 1.93.0 + rubocop-rails 2.38.0 (the line's pins), `rubocop` from the gem root.
 - Seeds: `rails db:seed` (or `rails thecore_auth_commons:db:seed` in host context).
 
 ## Development workflow
