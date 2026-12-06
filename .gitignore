@@ -246,3 +246,7 @@ $RECYCLE.BIN/
 
 .passwords
 /test/dummy/log/*.log
+
+# rubocop: downloaded cache of the ATOM CI line base
+.rubocop-https*
+/test/dummy/tmp/cache/
