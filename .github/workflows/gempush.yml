@@ -1,7 +1,7 @@
 # Thin caller of the ATOM CI line (thecore ADR 0011): lint, Dummy app tests, security, SBOM and the
 # licence report at every push / PR and nightly, and on release/3 the gem is published only when
-# every job is green. Licence gate report-only until thecore_settings declares its licence
-# (thecore_settings#23), then add `licence-gate: blocking` under `with:`.
+# every job is green. The licence gate blocks: this gem and every runtime dependency declare an
+# allowed licence (thecore_auth_commons#10, thecore_settings#23).
 name: ATOM CI
 
 on:
@@ -20,5 +20,6 @@ jobs:
     uses: gabrieletassoni/thecore/.github/workflows/atom-ci.yml@atom-ci/v3
     with:
       publish-target: rubygems
+      licence-gate: blocking
     secrets:
       RUBYGEMS_AUTH_TOKEN: ${{ secrets.RUBYGEMS_AUTH_TOKEN }}
