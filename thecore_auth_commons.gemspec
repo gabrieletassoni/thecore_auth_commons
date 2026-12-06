@@ -10,6 +10,7 @@ Gem::Specification.new do |spec|
   spec.homepage    = "https://github.com/gabrieletassoni/thecore_auth_commons"
   spec.summary     = "Common Auth methods and models to be used in thecore components."
   spec.description = "Provides common User and Role models to attach Authentication and Authorization via your preferred gem."
+  spec.license     = "MIT"
   
   # Prevent pushing this gem to RubyGems.org. To allow pushes either set the "allowed_push_host"
   # to allow pushing to a single host or delete this section to allow pushing to any host.
@@ -20,9 +21,12 @@ Gem::Specification.new do |spec|
   spec.metadata["changelog_uri"] = "https://github.com/gabrieletassoni/thecore_auth_commons/blob/master/CHANGELOG.md"
 
   spec.files = Dir.chdir(File.expand_path(__dir__)) do
-    Dir["{app,config,db,lib}/**/*", "MIT-LICENSE", "Rakefile", "README.md"]
+    Dir["{app,config,db,lib}/**/*", "LICENSE", "Rakefile", "README.md"]
   end
 
+  # The Rails line of the ATOM CI line atom-ci/v3 (thecore ADR 0012): the only line this gem is
+  # tested on. The upper bound stays because ATOMs commit no Gemfile.lock.
+  spec.add_dependency "rails", ">= 8.1", "< 8.2"
   spec.add_dependency "net-ldap"
   # Authentication
   spec.add_dependency 'omniauth', '~> 2.1'
@@ -45,21 +49,4 @@ Gem::Specification.new do |spec|
   # Queue names (ThecoreBackgroundJobs.queue_name) for BackgroundLdapImportJob; no cycle: it depends
   # only on solid_queue, mission_control-jobs, thecore_settings and redis-client.
   spec.add_dependency "thecore_background_jobs", "~> 3.2"
-
-  # Testing
-  spec.add_development_dependency "simplecov", "~> 0.22"
-  spec.add_development_dependency "database_cleaner", "~> 2.0"
-  spec.add_development_dependency "factory_bot", "~> 6.2"
-  spec.add_development_dependency "rubocop", "~> 1.45"
-  spec.add_development_dependency "rubocop-rspec", "~> 2.18"
-  spec.add_development_dependency "pg", "~> 1.1"
-
-  # The dummy test app's config/environments/test.rb sets config.active_storage/config.action_mailer.
-  # rails/all requires each framework's railtie inside a `rescue LoadError` — without these gems in
-  # the bundle, ActiveStorage::Engine/ActionMailer::Railtie never load, so those config namespaces
-  # don't exist and boot fails with NoMethodError.
-  spec.add_development_dependency "actionmailer"
-  spec.add_development_dependency "activestorage"
-  # thecore_background_jobs' queues initializer sets config.action_mailbox's queues, as in every host.
-  spec.add_development_dependency "actionmailbox"
 end
