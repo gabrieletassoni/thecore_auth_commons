@@ -21,6 +21,11 @@ require "thecore_auth_commons/engine"
 require "thecore/seed"
 
 module ThecoreAuthCommons
+  # The host's rule for who may receive an email OTP (OtpChallenge, #13): a lambda taking
+  # `email:` and the request context as keywords, returning the subject or nil. Nil (the default)
+  # issues no code to anyone.
+  mattr_accessor :otp_eligibility
+
   def self.oauth_vars?
     entra_id_vars? || google_oauth2_vars?
   end

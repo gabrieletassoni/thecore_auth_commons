@@ -120,6 +120,24 @@ Deleting a `LdapServer` record keeps all users whose `auth_source` is `"ldap #{i
 
 Handled by `Users::OmniauthCallbacksController`. On callback, `ThecoreAuthCommons.check_user` finds the user by the provider-verified email or creates them (random secure password, `auth_source` `'google'` or `'microsoft'`, no admin, no roles: an administrator assigns those). An existing user's password, admin flag and `auth_source` are never changed by an OAuth login.
 
+### Email OTP (passwordless access)
+
+`OtpChallenge` is the core of a one-time-password login: the host app decides who may get a code and sends it.
+
+```ruby
+# config/initializers/otp.rb
+ThecoreAuthCommons.otp_eligibility = lambda do |email:, package_code: nil, **|
+  Employee.find_by("LOWER(email) = ?", email.to_s.strip.downcase) # any record, or nil
+end
+
+challenge = OtpChallenge.issue(email: params[:email], package_code: params[:package_code])
+MyMailer.with(to: challenge.subject.email, otp: challenge.otp).otp.deliver_now if challenge
+outcome, subject = OtpChallenge.verify(email: params[:email], otp: params[:otp])
+# :ok, :otp_invalid, :otp_expired or :otp_attempts_exceeded
+```
+
+Six digits, valid 5 minutes, 3 wrong attempts, single use; only the bcrypt digest is stored and a new code replaces older ones.
+
 ## Password policy
 
 Passwords must contain at least one uppercase letter, one lowercase letter, one digit, and one special character. Minimum length is controlled by `MIN_PASSWORD_LENGTH`.

@@ -2,12 +2,31 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.11.0)
 - **Last full audit**: none
-- **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · Seeds and first admin (not drafted)
+- **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · Seeds and first admin (not drafted) · Email OTP challenge (confirmed, #13)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
 only `confirmed` entries drive `/tdd`, and test names start with the entry id (prefix `AUTH-`, to
 confirm with the first draft). Inventory, tests and code change in the same commit.
+
+## Email OTP challenge
+
+`OtpChallenge.issue` / `OtpChallenge.verify` (`app/models/otp_challenge.rb`), with the eligibility
+rule `ThecoreAuthCommons.otp_eligibility` the host sets. New behaviour, confirmed from the agreed
+acceptance criteria of #13 (ADR 0013): a passwordless access code emailed to a subject. The gem
+neither sends the email nor opens a session: the host does both (a session through
+model_driven_api's subject sessions, which sits above this gem).
+
+| id | given / when / then | risk | status | test |
+| --- | --- | --- | --- | --- |
+| AUTH-001 | given an eligibility rule that returns a subject for the email and the request context, when `issue(email:, **context)`, then a challenge for that subject comes back with a 6-digit code readable only in memory (`otp`); the row stores only its bcrypt digest and expires 5 minutes later | security | confirmed | `test/otp_challenge_test.rb` |
+| AUTH-002 | given the rule returns nil, or no rule is set, when `issue`, then nil and no row: the caller answers one generic refusal (`invalid_credentials`) | security | confirmed | `test/otp_challenge_test.rb` |
+| AUTH-003 | given a pending or spent challenge for an email, when `issue` runs again for the same email in any letter case, then the older challenges are deleted and only the new code verifies | security | confirmed | `test/otp_challenge_test.rb` |
+| AUTH-004 | given a pending challenge, when `verify(email:, otp:)` with the right code (email in any case, surrounding blanks ignored), then `[:ok, subject]`; the same code again answers `[:otp_invalid, nil]` (single use) | security | confirmed | `test/otp_challenge_test.rb` |
+| AUTH-005 | given a pending challenge, when `verify` with a wrong code, then `[:otp_invalid, nil]`, and the 3rd wrong code `[:otp_attempts_exceeded, nil]`; after that even the right code answers `[:otp_attempts_exceeded, nil]` | security | confirmed | `test/otp_challenge_test.rb` |
+| AUTH-006 | given a challenge issued more than 5 minutes ago, when `verify` with the right code, then `[:otp_expired, nil]` | security | confirmed | `test/otp_challenge_test.rb` |
+| AUTH-007 | given no challenge for an email, when `verify`, then `[:otp_invalid, nil]` | security | confirmed | `test/otp_challenge_test.rb` |
+| AUTH-008 | given one pending challenge, when two requests verify the right code at the same time, then exactly one gets `:ok` (row lock on verification) | security | confirmed | `test/otp_challenge_concurrency_test.rb` |
 
 ## Optional integrations
 

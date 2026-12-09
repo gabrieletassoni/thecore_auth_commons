@@ -35,6 +35,8 @@ Gem::Specification.new do |spec|
   
   # https://github.com/heartcombo/devise
   spec.add_dependency 'devise', '>= 5.0.4', '< 6' # 5.0.4: CVE-2026-40295 (Timeoutable open redirect)
+  # OtpChallenge's has_secure_password (#13): required directly, not only through Devise.
+  spec.add_dependency 'bcrypt', '~> 3.1'
   # Authorization
   # https://github.com/CanCanCommunity/cancancan
   spec.add_dependency 'cancancan', '~> 3.4'
