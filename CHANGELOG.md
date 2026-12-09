@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.12.0] - 2026-12-09
+
+### Added
+- **Email OTP challenge** (thecore_auth_commons#13, Behaviour inventory AUTH-001..AUTH-008): `OtpChallenge.issue(email:, **context)` gives the subject that the host's `ThecoreAuthCommons.otp_eligibility` rule returns a six digit code (nil when the rule refuses or no rule is set); `OtpChallenge.verify(email:, otp:)` answers `:ok` with the subject once, or `:otp_invalid`, `:otp_expired` (5 minutes), `:otp_attempts_exceeded` (from the 3rd wrong code). Only the bcrypt digest is stored (new table `otp_challenges`, polymorphic subject), a new code replaces older ones of the same email, verification runs under a row lock. The gem sends no email and opens no session: the host does. Run the host's migrations after updating.
+- `bcrypt` is a declared runtime dependency (it came only through Devise).
+
 ## [3.11.0] - 2026-12-06
 
 ### Changed
