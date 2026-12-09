@@ -19,6 +19,7 @@ app/
     action.rb                       # Vocabulary: manage / create / read / update / destroy
     target.rb                       # Vocabulary: "all" + one row per AR model (underscore)
     ldap_server.rb                  # LDAP server config; destroy turns its users into local users
+    otp_challenge.rb                # Email OTP challenge: digest only, eligibility rule from the host (#13)
     concerns/api/ldap_server.rb     # model_driven_api JSON attrs for LdapServer
     concerns/rails_admin/ldap_server.rb
     concerns/endpoints/ldap_server.rb
@@ -43,6 +44,8 @@ db/
     20250516075204_add_auth_source_to_user.rb
     20251216110301_add_ldap_match_fields_to_ldap_server.rb
     20251216111217_add_code_to_ldap_server.rb
+    20261125150000_remove_admin_password_index_from_ldap_servers.rb
+    20261209120000_create_otp_challenges.rb
 ```
 
 Root files of the ATOM CI line (thecore ADR 0011, 0012): `.github/workflows/gempush.yml` (thin caller

@@ -6,7 +6,7 @@ Rails engine that provides authentication (Devise: local, LDAP, OAuth2) and data
 
 ## Where things are
 
-- `app/models/` — `User`, `Role`, `RoleUser`, `Permission` (predicate + action + target), `PermissionRole`, vocabularies `Predicate`/`Action`/`Target`, `LdapServer` (+ its `api`/`rails_admin` concerns)
+- `app/models/` — `User`, `Role`, `RoleUser`, `Permission` (predicate + action + target), `PermissionRole`, vocabularies `Predicate`/`Action`/`Target`, `LdapServer` (+ its `api`/`rails_admin` concerns), `OtpChallenge` (email OTP)
 - `app/controllers/users/` — `SessionsController` (local → LDAP fallback), `OmniauthCallbacksController`
 - `app/services/ldap/authenticator.rb`, `app/jobs/background_ldap_import_job.rb`
 - `config/initializers/` — `abilities.rb` (base rules), `concern_cancancan.rb` + `after_initialize.rb` (DB permissions into the host's `Ability`), `omniauth.rb`
@@ -34,6 +34,7 @@ Rails engine that provides authentication (Devise: local, LDAP, OAuth2) and data
 - **OAuth `check_user`** takes the email only from the provider-verified `omniauth.auth`, never from request params; never grants admin, never rewrites an existing user's password. Only a POST (with the CSRF token) starts OAuth: never add `:get` to `allowed_request_methods` (`docs/agents/authentication.md`).
 - **Locked users**: `User#active_for_authentication?` (`super && !locked?`) is the one check every login channel and every request uses, here and in the gems above; the sign-in form answers exactly like a wrong password (401), elsewhere `devise.failure.user_locked` with the same words; never Devise's `:locked` key (`docs/agents/authentication.md`).
 - **First admin** is seeded only when no admin exists (keep this guard: existing installations must not change); its generated password is never logged. Seeds must run after all models are loaded (`Target` rows come from `ApplicationRecord.subclasses`).
+- **Email OTP challenge** (`OtpChallenge`, #13): digest only, 6 digits, 5 minutes, 3 wrong attempts, single use, a new code replaces older ones, row lock on verify; who may receive a code is the host's `ThecoreAuthCommons.otp_eligibility` (nil = nobody). It never sends the email nor opens a session: the host does, e.g. through model_driven_api's subject sessions (`docs/agents/authentication.md`).
 - **Failed-login limit** (`LoginFailureThrottle`, 3.8.0): only failures count, X-Forwarded-For only from trusted proxies, `THECORE_LOGIN_FAILURES_PER_MINUTE` (20, 0 = off), counters in memory (one Puma process per installation, no Redis: thecore ADR 0017), NullStore in tests (`docs/agents/authentication.md`).
 - **Routes load before Warden** (`LoadRoutesBeforeWarden`, 3.8.2): with lazy routes (Rails 8, eager_load off) the first request's Warden had no Devise strategy, so the first sign-in of a process was refused; keep it right before `Warden::Manager` (`docs/agents/authentication.md`).
 - **`LdapServer#admin_password` is write-only**: never serialized, not ransackable, RailsAdmin `:password` field; never add a path that returns it (`docs/agents/authentication.md`).

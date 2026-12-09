@@ -59,3 +59,13 @@ Counters live in memory (GitHub #11, thecore ADR 0017 stage 2): an `ActiveSuppor
 ## LdapServer admin_password is write-only (3.8.0)
 
 `ldap_servers.admin_password` is read only by `Ldap::Authenticator`, the LDAP import and `LdapServer#test_connection` (host Odoo #6084, host ADR 0046 point 10). `LdapServer#serializable_hash` removes it whatever `only`/`except` ask and drops `methods:` (`attributes` and friends would carry it), `LdapServer.ransackable_attributes` leaves it out (no `q[admin_password_*]` oracle, no sort), RailsAdmin edits it as a `:password` field (shown only in the edit form, empty, and a blank submit keeps the stored value) and its index is gone. Not encrypted: that is release/4. Covered by `test/ldap_server_admin_password_test.rb`.
+
+## Email OTP challenge (#13)
+
+`OtpChallenge` (`app/models/otp_challenge.rb`, table `otp_challenges`, Behaviour inventory AUTH-001..AUTH-008): passwordless access by a six digit code emailed to a subject.
+
+- **Eligibility is the host's**: `ThecoreAuthCommons.otp_eligibility = ->(email:, **context) { subject_or_nil }` (an initializer). Nil, the default, issues no code. The subject is polymorphic: any record the host picks.
+- `OtpChallenge.issue(email:, **context)` returns the challenge (its `otp` readable in memory only, for the email) or nil, the one generic refusal (`invalid_credentials` for the caller). Only the bcrypt digest is stored; valid 5 minutes (`VALIDITY`); a new code for an email deletes every earlier one, spent ones included. Emails are compared lower-cased and stripped.
+- `OtpChallenge.verify(email:, otp:)` returns `[:ok, subject]` once, then `[:otp_invalid, nil]`; `:otp_invalid` for a wrong code or no challenge, `:otp_attempts_exceeded` from the 3rd wrong code on (`MAX_ATTEMPTS`), `:otp_expired` after 5 minutes. It runs under a row lock.
+- **This gem sends no email and opens no session**: the host emails `challenge.otp` (delivered now: it is never stored in clear) and, on `:ok`, opens the session, e.g. with model_driven_api's `Api::SubjectSession`, which sits above this gem and is never referenced here (no upward references).
+- No rate limit on `issue` yet: each call sends an email and resets the attempts with a new code.
