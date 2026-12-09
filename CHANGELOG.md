@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.13.0] - 2026-12-09
+
+### Added
+- **Email OTP request limit** (thecore_auth_commons#13, Behaviour inventory AUTH-009): `OtpChallenge.issue` raises `OtpChallenge::RequestsExceeded` once an email was issued `ThecoreAuthCommons.otp_request_limit` codes (default 3; nil or 0 turns it off) within `ThecoreAuthCommons.otp_request_window` (default 30 minutes); the error carries `retry_at` (when the oldest counted code leaves the window) and `retry_after` (whole seconds until then, at least 1). Only codes actually issued count: an email the eligibility rule refuses still gets nil and counts nothing. Issues of one email are serialized by a PostgreSQL advisory lock, so racing requests cannot overrun the limit. **Hosts:** the limit is on by default; set both values in an initializer to change it.
+- `OtpChallenge#discard` (AUTH-010): forgets a code the host could not deliver, so it neither counts toward the limit nor can be verified.
+
+### Changed
+- A new code **supersedes** the older challenges of the email (new column `otp_challenges.superseded_at`) instead of deleting them, so they can be counted; only the latest code verifies, as before. Rows older than the window are deleted at the next issue for the email. **Hosts:** run the migrations after updating.
+
 ## [3.12.1] - 2026-12-09
 
 ### Changed
