@@ -7,8 +7,8 @@
 # Who may receive a code is the host's rule, ThecoreAuthCommons.otp_eligibility, a lambda taking
 # the email and the request context as keywords and returning the subject or nil:
 #
-#   ThecoreAuthCommons.otp_eligibility = lambda do |email:, package_code: nil, **|
-#     Employee.eligible_for_otp(email, package_code)
+#   ThecoreAuthCommons.otp_eligibility = lambda do |email:, access_code: nil, **|
+#     Visitor.eligible_for_otp(email, access_code)
 #   end
 #
 # This gem neither sends the email nor opens a session: the host emails `challenge.otp` and, after
