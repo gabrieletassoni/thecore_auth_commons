@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.12.1] - 2026-12-09
+
+### Changed
+- The `OtpChallenge` docs (class comment, README) and tests use a generic `access_code` as the example eligibility context instead of MyDeli's `package_code` (thecore_auth_commons#13, review of host Odoo #6901). No code change.
+
 ## [3.12.0] - 2026-12-09
 
 ### Added
