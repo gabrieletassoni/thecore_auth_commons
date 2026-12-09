@@ -47,13 +47,12 @@ class OtpChallengeTest < ActiveSupport::TestCase
     assert_equal 0, OtpChallenge.count
   end
 
-  test 'AUTH-003 a new code for the same email replaces the older ones, spent ones included' do
+  test 'AUTH-003 a new code for the same email supersedes the older ones, spent ones included' do
     first = issue
     assert_equal :ok, OtpChallenge.verify(email: 'mario.rossi@example.com', otp: first.otp).first
     second = issue
     third = OtpChallenge.issue(email: 'MARIO.Rossi@example.com', access_code: 'ACC-1')
 
-    assert_equal 1, OtpChallenge.count
     unless second.otp == third.otp
       assert_equal [:otp_invalid, nil],
                    OtpChallenge.verify(email: 'mario.rossi@example.com', otp: second.otp)

@@ -131,13 +131,27 @@ ThecoreAuthCommons.otp_eligibility = lambda do |email:, access_code: nil, **|
   Visitor.where(access_code: access_code).find_by("LOWER(email) = ?", email.to_s.strip.downcase)
 end
 
-challenge = OtpChallenge.issue(email: params[:email], access_code: params[:access_code])
-MyMailer.with(to: challenge.subject.email, otp: challenge.otp).otp.deliver_now if challenge
+# Optional, these are the defaults: at most 3 codes per email every 30 minutes (nil or 0 = no limit).
+ThecoreAuthCommons.otp_request_limit = 3
+ThecoreAuthCommons.otp_request_window = 30.minutes
+
+begin
+  challenge = OtpChallenge.issue(email: params[:email], access_code: params[:access_code])
+rescue OtpChallenge::RequestsExceeded => e
+  # e.retry_after: whole seconds until the next request is accepted (e.retry_at: when)
+end
+if challenge
+  begin
+    MyMailer.with(to: challenge.subject.email, otp: challenge.otp).otp.deliver_now
+  rescue StandardError
+    challenge.discard # not delivered: the code neither counts nor stays verifiable
+  end
+end
 outcome, subject = OtpChallenge.verify(email: params[:email], otp: params[:otp])
 # :ok, :otp_invalid, :otp_expired or :otp_attempts_exceeded
 ```
 
-Six digits, valid 5 minutes, 3 wrong attempts, single use; only the bcrypt digest is stored and a new code replaces older ones.
+Six digits, valid 5 minutes, 3 wrong attempts, single use; only the bcrypt digest is stored and a new code supersedes older ones (only the latest can be verified). At most `otp_request_limit` codes per email within `otp_request_window`; emails the eligibility rule refuses count nothing.
 
 ## Password policy
 

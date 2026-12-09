@@ -26,6 +26,12 @@ module ThecoreAuthCommons
   # issues no code to anyone.
   mattr_accessor :otp_eligibility
 
+  # How many OTP codes one email may be issued within otp_request_window (OtpChallenge, #13): the
+  # next request raises OtpChallenge::RequestsExceeded. Only issued codes count (an email the
+  # eligibility rule refuses counts nothing); nil or 0 turns the limit off.
+  mattr_accessor :otp_request_limit, default: 3
+  mattr_accessor :otp_request_window, default: 30.minutes
+
   def self.oauth_vars?
     entra_id_vars? || google_oauth2_vars?
   end
