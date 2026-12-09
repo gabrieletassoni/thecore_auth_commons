@@ -126,11 +126,12 @@ Handled by `Users::OmniauthCallbacksController`. On callback, `ThecoreAuthCommon
 
 ```ruby
 # config/initializers/otp.rb
-ThecoreAuthCommons.otp_eligibility = lambda do |email:, package_code: nil, **|
-  Employee.find_by("LOWER(email) = ?", email.to_s.strip.downcase) # any record, or nil
+ThecoreAuthCommons.otp_eligibility = lambda do |email:, access_code: nil, **|
+  # any record, or nil
+  Visitor.where(access_code: access_code).find_by("LOWER(email) = ?", email.to_s.strip.downcase)
 end
 
-challenge = OtpChallenge.issue(email: params[:email], package_code: params[:package_code])
+challenge = OtpChallenge.issue(email: params[:email], access_code: params[:access_code])
 MyMailer.with(to: challenge.subject.email, otp: challenge.otp).otp.deliver_now if challenge
 outcome, subject = OtpChallenge.verify(email: params[:email], otp: params[:otp])
 # :ok, :otp_invalid, :otp_expired or :otp_attempts_exceeded

@@ -12,9 +12,9 @@ class OtpChallengeTest < ActiveSupport::TestCase
     @previous_rule = ThecoreAuthCommons.otp_eligibility
     @user = User.create!(email: 'mario.rossi@example.com', password: PASSWORD, password_confirmation: PASSWORD)
     user = @user
-    # Eligible only with the right "package_code": the context the host passes through.
-    ThecoreAuthCommons.otp_eligibility = lambda do |email:, package_code: nil, **|
-      user if email.to_s.strip.casecmp?(user.email) && package_code == 'PKG-1'
+    # Eligible only with the right "access_code": the context the host passes through.
+    ThecoreAuthCommons.otp_eligibility = lambda do |email:, access_code: nil, **|
+      user if email.to_s.strip.casecmp?(user.email) && access_code == 'ACC-1'
     end
   end
 
@@ -22,7 +22,7 @@ class OtpChallengeTest < ActiveSupport::TestCase
 
   test 'AUTH-001 an eligible email gets a six digit code stored only as a digest, valid 5 minutes' do
     freeze_time do
-      challenge = OtpChallenge.issue(email: 'mario.rossi@example.com', package_code: 'PKG-1')
+      challenge = OtpChallenge.issue(email: 'mario.rossi@example.com', access_code: 'ACC-1')
 
       assert_equal @user, challenge.subject
       assert_match(/\A\d{6}\z/, challenge.otp)
@@ -35,15 +35,15 @@ class OtpChallengeTest < ActiveSupport::TestCase
   end
 
   test 'AUTH-002 an email the rule refuses gets nothing' do
-    assert_nil OtpChallenge.issue(email: 'mario.rossi@example.com', package_code: 'OTHER')
-    assert_nil OtpChallenge.issue(email: 'nobody@example.com', package_code: 'PKG-1')
+    assert_nil OtpChallenge.issue(email: 'mario.rossi@example.com', access_code: 'OTHER')
+    assert_nil OtpChallenge.issue(email: 'nobody@example.com', access_code: 'ACC-1')
     assert_equal 0, OtpChallenge.count
   end
 
   test 'AUTH-002 nothing is issued while no rule is set' do
     ThecoreAuthCommons.otp_eligibility = nil
 
-    assert_nil OtpChallenge.issue(email: 'mario.rossi@example.com', package_code: 'PKG-1')
+    assert_nil OtpChallenge.issue(email: 'mario.rossi@example.com', access_code: 'ACC-1')
     assert_equal 0, OtpChallenge.count
   end
 
@@ -51,7 +51,7 @@ class OtpChallengeTest < ActiveSupport::TestCase
     first = issue
     assert_equal :ok, OtpChallenge.verify(email: 'mario.rossi@example.com', otp: first.otp).first
     second = issue
-    third = OtpChallenge.issue(email: 'MARIO.Rossi@example.com', package_code: 'PKG-1')
+    third = OtpChallenge.issue(email: 'MARIO.Rossi@example.com', access_code: 'ACC-1')
 
     assert_equal 1, OtpChallenge.count
     unless second.otp == third.otp
@@ -95,6 +95,6 @@ class OtpChallengeTest < ActiveSupport::TestCase
   private
 
   def issue
-    OtpChallenge.issue(email: 'mario.rossi@example.com', package_code: 'PKG-1')
+    OtpChallenge.issue(email: 'mario.rossi@example.com', access_code: 'ACC-1')
   end
 end
