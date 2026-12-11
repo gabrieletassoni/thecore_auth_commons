@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.14.0] - 2026-12-11
+
+### Fixed
+- **`Thecore::Seed.save_setting` with a blank value writes the row again** (thecore_auth_commons#15, AUTH-014): with thecore_settings >= 3.7.0 a read no longer creates a row, so `nil` / `""` seeds (every `smtp.*` key, `models_in_dashboard`, `after_sign_in_redirect_to_root_action`) left no row on a new database. Now a row with `raw: ""`; `false` is no longer treated as blank and is stored as `"false"`.
+- **Seeded booleans are stored as `"true"` / `"false"`** (#16, AUTH-013), not `"t"` / `"f"`. The migration `ConvertSeededBooleans` converts existing rows holding exactly `"t"` or `"f"`. **Hosts:** run the migrations after updating.
+- **The seed log no longer prints values** (#17, AUTH-017): `Seed setting <ns>: <key> written|kept` instead of `Saving setting if nil <ns>: <key> = <value>`, which showed secrets such as the VAPID private key.
+- **`save_setting` reads the row, not the cached namespace** (#18, AUTH-018): a key deleted earlier in the same seed run is seeded again.
+- **`seed_first_admin` leaves alone a non-admin user holding `admin@<BASE_DOMAIN>`** (#19, AUTH-025): it used to make them admin and replace their password. No admin is created then; the log says why.
+
+### Added
+- Tests for the whole "Seeds and first admin" seam (#20, AUTH-012..028).
+
 ## [3.13.1] - 2026-12-11
 
 ### Fixed
