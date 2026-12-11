@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.12.0)
 - **Last full audit**: none
-- **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · Seeds and first admin (not drafted) · Email OTP challenge (confirmed, #13)
+- **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · Seeds and first admin (not drafted) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -29,6 +29,15 @@ model_driven_api's subject sessions, which sits above this gem).
 | AUTH-008 | given one pending challenge, when two requests verify the right code at the same time, then exactly one gets `:ok` (row lock on verification) | security | confirmed | `test/otp_challenge_concurrency_test.rb` |
 | AUTH-009 | given an email already issued `ThecoreAuthCommons.otp_request_limit` codes (default 3) within `otp_request_window` (default 30 minutes), when `issue` for an eligible request, then `OtpChallenge::RequestsExceeded` with `retry_at` (when the oldest counted code leaves the window) and `retry_after` (whole seconds, at least 1) and no new code; requests the eligibility rule refuses count nothing; a nil or 0 limit turns it off; simultaneous requests of one email never overrun it (advisory lock) | security | confirmed | `test/otp_challenge_request_limit_test.rb`, `test/otp_challenge_concurrency_test.rb` |
 | AUTH-010 | given a code the host could not deliver, when `challenge.discard`, then the code cannot be verified and does not count toward the request limit | security | confirmed | `test/otp_challenge_request_limit_test.rb` |
+
+## User roles
+
+`User#has_role?` (`app/models/user.rb`). Bug fix #14: it compared `Role` records with a String, so
+it answered false for every role; hosts had to query the roles directly.
+
+| id | given / when / then | risk | status | test |
+| --- | --- | --- | --- | --- |
+| AUTH-011 | given a user linked to a Role named `supervisor`, when `has_role?("supervisor")` or `has_role?(:supervisor)`, then true; for a role name the user is not linked to (existing or not), or for a user without roles, then false; the name matches exactly | correctness | confirmed | `test/user_has_role_test.rb` |
 
 ## Optional integrations
 
