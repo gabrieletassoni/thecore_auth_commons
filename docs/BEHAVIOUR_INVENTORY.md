@@ -1,8 +1,8 @@
 # Behaviour inventory: thecore_auth_commons
 
-- **ATOM**: thecore_auth_commons, release line 3 (3.12.0)
+- **ATOM**: thecore_auth_commons, release line 3 (3.13.1)
 - **Last full audit**: none
-- **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · Seeds and first admin (not drafted) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (drafted) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -39,6 +39,155 @@ it answered false for every role; hosts had to query the roles directly.
 | --- | --- | --- | --- | --- |
 | AUTH-011 | given a user linked to a Role named `supervisor`, when `has_role?("supervisor")` or `has_role?(:supervisor)`, then true; for a role name the user is not linked to (existing or not), or for a user without roles, then false; the name matches in any letter case (Role names are unique in any case), otherwise exactly (`super`, `supervisor ` answer false) | correctness | confirmed | `test/user_has_role_test.rb` |
 
+## Seeds and first admin
+
+What a host gets on `thecore:db:seed`: `Thecore::Seed.save_setting` / `delete_setting`
+(`lib/thecore/seed.rb`), the helpers every Thecore ATOM's and host's `db/seeds.rb` calls;
+`ThecoreAuthCommons.seed_first_admin` and `generate_secure_password` (`lib/thecore_auth_commons.rb`);
+this gem's `db/seeds.rb` (first admin, then the `Predicate` / `Action` / `Target` vocabularies);
+the `thecore:db:seed|init|update|reset` rake tasks (`lib/tasks/thecore_auth_commons_tasks.rake`).
+Internal: the `Zeitwerk::Loader.eager_load_all` and the `fill` helper of `db/seeds.rb`.
+Probed in the Dummy app on PostgreSQL with thecore_settings 3.7.0 (2026-12-11), except the rake
+tasks (read only).
+
+Callers outside this ATOM (2026-12-11):
+- `save_setting`, from the `db/seeds.rb` of thecore_backend_commons (`main.app_name`, every
+  `smtp.*` key with `""`, `vapid.*` keys including the generated `private_key`,
+  `action_cable.broadcast_record_changes`), thecore_ui_rails_admin
+  (`main.after_sign_in_redirect_to_root_action`, `""`), thecore_ui_commons, thecore-spot-overrides
+  (`main.models_in_dashboard`, nil), thecore_spot_items_common, thecore-spot-items-importer,
+  thecore-spot-locations-common, thecore_dataentry_commons, thecore-tracker-models,
+  thecore-tracker-tracks (`track.rfid_debug`, `false`), mydeli_models (`smtp.user_name` /
+  `password`, nil), mydeli-charts, myiot, mywarehouse, odoo_connector, corporate-printers; from the
+  hosts' `db/seeds.rb` (mytask: `mytask.use_time`, `true`, read back by mytask's
+  `use_time_enabled?` as `raw == "true"`; `pdf_share.password`; mytrack, mywarehouse-bancolini,
+  -default, -depetro (`gaweb.password`, `""`), -imas, mydeli-default) and from a myiot integration
+  test. Hosts rely on its overwrite rule: mytask's, mydeli's and mydeli-luxottica's
+  `lib/default_schedules.rb` avoid it because it overwrites a blank Setting, and
+  mydeli-luxottica's `lib/oracle_settings.rb` because it prints the value.
+- `delete_setting`, from the seeds of corporate-printers and mydeli_models.
+- `seed_first_admin` and `generate_secure_password`: no caller outside this ATOM (the latter is
+  also used by `check_user` and `align_user`, OAuth and LDAP seams).
+- The rake tasks: the installer entrypoints (`db:migrate` then `thecore:db:seed` on every start)
+  and model_driven_api, which appends `thecore:db:raw_grants_after_seed` to `thecore:db:seed`.
+
+| id | risk | status | test |
+| --- | --- | --- | --- |
+| AUTH-012 | host contract | proposed | none |
+| AUTH-013 | host contract | proposed | none |
+| AUTH-014 | host contract | proposed | none |
+| AUTH-015 | host contract | proposed | none |
+| AUTH-016 | host contract | proposed | none |
+| AUTH-017 | security | proposed | none |
+| AUTH-018 | data integrity | proposed | none |
+| AUTH-019 | host contract | proposed | none |
+| AUTH-020 | security | proposed | existing, not id-named: `test/seed_first_admin_test.rb` |
+| AUTH-021 | security | proposed | existing, not id-named: `test/seed_first_admin_test.rb` |
+| AUTH-022 | security | proposed | existing, not id-named: `test/seed_first_admin_test.rb` |
+| AUTH-023 | security | proposed | existing, not id-named: `test/seed_first_admin_test.rb` |
+| AUTH-024 | security | proposed | existing, not id-named: `test/seed_first_admin_test.rb` |
+| AUTH-025 | security | proposed | none |
+| AUTH-026 | security | proposed | none |
+| AUTH-027 | data integrity | proposed | none |
+| AUTH-028 | host contract | proposed | none |
+
+**Open questions**
+
+1. AUTH-014, blank value on a missing key (thecore_auth_commons#15): until thecore_settings 3.7.0
+   the read created a blank row; now nothing is written. Options: (a) write a row with blank `raw`
+   again (`find_or_create_by!`), so RailsAdmin's Settings list shows the key on a new install;
+   (b) keep: no row, reads still answer `""`; (c) as (a), and store `false` as `"false"` instead of
+   treating it as blank.
+2. AUTH-013, `true` is stored as `"t"`: mytask's `use_time_enabled?` compares with `"true"`, so a
+   seeded `use_time` reads as off (IMAS dev and UAT on Labs hold `"t"`). Options: (a) keep, the
+   caller compares `"t"`; (b) store `value.to_s` (`"true"`, `"false"`, `"30"`); (c) store booleans
+   as `"true"` / `"false"` only.
+3. AUTH-017, the log line prints the value, secrets included (the generated VAPID private key,
+   `pdf_share.password`), also when nothing is written. Options: (a) keep; (b) print only
+   `<ns>: <key>` and whether it was written; (c) drop the line.
+4. AUTH-025, a non-admin user who already has the first admin's email: is promoted to admin and
+   their password replaced. Options: (a) keep; (b) leave that user alone and print why, so no admin
+   is created; (c) promote, keep the password.
+5. AUTH-018, a key deleted earlier in the same process is not seeded again (the namespace is cached).
+   Options: (a) keep; (b) `save_setting` checks the database, not the cache; (c) `delete_setting`
+   also unloads the cache.
+6. AUTH-016, a blank existing row is overwritten by the seed. Options: (a) keep (a key the admin
+   left blank gets the default); (b) never touch an existing row (what the hosts'
+   `DefaultSchedules` do by hand).
+
+**AUTH-012 A seed value fills a missing key.** Given no row for `p`.`str`, when
+`Thecore::Seed.save_setting(:p, :str, "x")` (ns and key as symbols or strings), then one row
+`ns: "p", key: "str", raw: "x", kind: "string"`; `30` is stored as `"30"`, `-75` as `"-75"`.
+
+**AUTH-013 A seeded `true` is stored as `"t"`.** Given no row for `p`.`truev`, when
+`save_setting(:p, :truev, true)`, then the row's `raw` is `"t"` (Active Record's cast of `true`
+to a string column), not `"true"`.
+
+**AUTH-014 A blank seed value writes nothing.** Given no row for the key, when `save_setting` with
+`nil`, `""`, `"  "` or `false`, then no row is written and `Settings.ns(ns)[key]` reads `""`; a
+seeded `false` is never stored as `"false"` (thecore_auth_commons#15).
+
+**AUTH-015 A seed never overwrites a value.** Given a row with `raw: "a"`, when `save_setting`
+with `"b"` or with `nil`, then `raw` stays `"a"`.
+
+**AUTH-016 A seed fills a blank row.** Given a row with `raw: ""`, when `save_setting` with `"y"`,
+then `raw` becomes `"y"`.
+
+**AUTH-017 The seed log shows the value.** When `save_setting(ns, key, value)`, whether or not it
+writes, then stdout gets `Saving setting if nil <ns>: <key> = <value>` with the value in clear
+(`Saving setting if nil p: str = x`).
+
+**AUTH-018 A key deleted in the same process is not seeded again.** Given `save_setting(:q, :one,
+"1")`, then the row deleted (`delete_setting(:q, :one)`) without `Settings.unload!`, when
+`save_setting(:q, :one, "2")`, then no row is written: the cached namespace still answers `"1"`.
+
+**AUTH-019 `delete_setting` removes a key.** Given a row for `p`.`str`, when
+`Thecore::Seed.delete_setting(:p, :str)` (symbols or strings), then every row with that ns and key
+is destroyed and stdout gets `Removing setting p: str`; a missing key returns `[]`, no error.
+
+**AUTH-020 First admin with a generated password.** Given no user with `admin: true`,
+`ADMIN_PASSWORD` unset or `""` and `BASE_DOMAIN=seed.example.com` (unset or `""`: `example.com`),
+when `seed_first_admin(storage_dir:)`, then `admin@seed.example.com` is saved with `admin: true`
+and a 20-character generated password written to `<storage_dir>/admin_initial_password` (mode
+`0600`, created with `File::EXCL`); stdout names the email and the file, never the password; two
+installations get different passwords.
+
+**AUTH-021 First admin with `ADMIN_PASSWORD`.** Given no admin and `ADMIN_PASSWORD=Given#Pass1`,
+when `seed_first_admin`, then the admin's password is `Given#Pass1`, no file is written and stdout
+never shows it; the value is used as given (`short` is accepted: the save skips validations).
+
+**AUTH-022 An existing admin is left alone.** Given any user with `admin: true`, when
+`seed_first_admin`, then no user changes and no file is written.
+
+**AUTH-023 An existing password file is never overwritten.** Given no admin and
+`<storage_dir>/admin_initial_password` containing `kept`, when `seed_first_admin` without
+`ADMIN_PASSWORD`, then the file still holds `kept`, no admin is created and stdout says
+`Admin admin@<domain> NON creato: <file> esiste già. Cancellalo e rilancia il seed.`
+
+**AUTH-024 A failed save leaves no password file.** Given no admin and a save that raises, when
+`seed_first_admin`, then the error is raised again and no password file remains, so the next seed
+retries.
+
+**AUTH-025 A user holding the admin email is promoted.** Given no admin and a non-admin user
+`admin@ex.test` with password `Pre#Pass12`, when `seed_first_admin` with `BASE_DOMAIN=ex.test`,
+then that same user gets `admin: true` and the new password (`Pre#Pass12` no longer valid).
+
+**AUTH-026 Generated passwords meet the policy.** When `generate_secure_password(length)`, then a
+string of `length` characters (default 20) from `a-z A-Z 0-9 ! @ # $ % & * ? - _ + =` with at
+least one lowercase, one uppercase, one digit and one symbol, drawn from `SecureRandom`; a length
+below 4 raises `ArgumentError` `Length must be at least 4`.
+
+**AUTH-027 Vocabularies are seeded once.** When this gem's `db/seeds.rb` runs, then `Predicate`
+holds `can`, `cannot`; `Action` `manage`, `create`, `read`, `update`, `destroy`; `Target` `all`
+plus every `ApplicationRecord` subclass underscored (Dummy: `role_user`, `role`,
+`permission_role`, `permission`, `otp_challenge`, `ldap_server`, `user`, `target`, `action`,
+`predicate`); a second run adds no row (2, 5, 11).
+
+**AUTH-028 `thecore:db:*` tasks.** When `thecore:db:seed`, then each `Rails::Engine` subclass's
+seeds load in `Rails::Engine.subclasses` order, then the host's `db:seed`; `thecore:db:init` runs
+`db:create`, `db:migrate`, `thecore:db:seed`; `thecore:db:update` runs `thecore:db:init`;
+`thecore:db:reset` runs `db:drop`, then `thecore:db:init`. (Read only.)
+
 ## Optional integrations
 
 Every guard on a constant outside the gemspec's dependency closure, classified at the ATOM test
@@ -51,6 +200,7 @@ standard adoption (thecore_auth_commons#12, 2026-12-06) per thecore ADR 0014.
 | `config/initializers/after_initialize.rb:7` `Ability` (unguarded: the host must define it) | Authorization | C | host contract: the host's `Ability` class, into which `ThecoreAuthCommonsCanCanCanConcern` is included; the Dummy app's `test/dummy/app/models/ability.rb` |
 | `config/initializers/concern_cancancan.rb:18` `permission.target.name.classify.constantize rescue permission.target.name.to_sym` | Authorization | C | host contract: `Target` rows name the host's models (seeded from `ApplicationRecord.subclasses`), else the rule applies to the symbol; present and absent cases to test from the Authorization seam |
 | `lib/thecore_auth_commons.rb:44-45, 140-143` `respond_to?(:name=)`, `:surname=`, `:name`, `:surname`, `:phone`, `:code` on `User` | OAuth sign-in, LDAP user import | C | host contract: the host's migrations add `users.name`, `surname`, `phone`, `code` (MyTask: the mytask ATOM); this gem's migrations don't |
+| `db/seeds.rb:11` `ApplicationRecord.subclasses` (unguarded: the host must define it) | Seeds and first admin | C | host contract: `Target` rows name the host's models; the Dummy app's `test/dummy/app/models/application_record.rb` |
 | `sprockets-rails` only in the Gemfile | (thecore_background_jobs' jobs monitor) | C | host contract: the host's asset pipeline, which Mission Control - Jobs configures when the Dummy app boots |
 
 Rails framework probes are not integrations (ADR 0014): `LoadRoutesBeforeWarden`'s
