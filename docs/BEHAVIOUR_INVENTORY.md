@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.13.1)
 - **Last full audit**: none
-- **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (drafted) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed; #15–#19 disputed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -73,59 +73,31 @@ Callers outside this ATOM (2026-12-11):
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-012 | host contract | proposed | none |
-| AUTH-013 | host contract | proposed | none |
-| AUTH-014 | host contract | proposed | none |
-| AUTH-015 | host contract | proposed | none |
-| AUTH-016 | host contract | proposed | none |
-| AUTH-017 | security | proposed | none |
-| AUTH-018 | data integrity | proposed | none |
-| AUTH-019 | host contract | proposed | none |
-| AUTH-020 | security | proposed | existing, not id-named: `test/seed_first_admin_test.rb` |
-| AUTH-021 | security | proposed | existing, not id-named: `test/seed_first_admin_test.rb` |
-| AUTH-022 | security | proposed | existing, not id-named: `test/seed_first_admin_test.rb` |
-| AUTH-023 | security | proposed | existing, not id-named: `test/seed_first_admin_test.rb` |
-| AUTH-024 | security | proposed | existing, not id-named: `test/seed_first_admin_test.rb` |
-| AUTH-025 | security | proposed | none |
-| AUTH-026 | security | proposed | none |
-| AUTH-027 | data integrity | proposed | none |
-| AUTH-028 | host contract | proposed | none |
-
-**Open questions**
-
-1. AUTH-014, blank value on a missing key (thecore_auth_commons#15): until thecore_settings 3.7.0
-   the read created a blank row; now nothing is written. Options: (a) write a row with blank `raw`
-   again (`find_or_create_by!`), so RailsAdmin's Settings list shows the key on a new install;
-   (b) keep: no row, reads still answer `""`; (c) as (a), and store `false` as `"false"` instead of
-   treating it as blank.
-2. AUTH-013, `true` is stored as `"t"`: mytask's `use_time_enabled?` compares with `"true"`, so a
-   seeded `use_time` reads as off (IMAS dev and UAT on Labs hold `"t"`). Options: (a) keep, the
-   caller compares `"t"`; (b) store `value.to_s` (`"true"`, `"false"`, `"30"`); (c) store booleans
-   as `"true"` / `"false"` only.
-3. AUTH-017, the log line prints the value, secrets included (the generated VAPID private key,
-   `pdf_share.password`), also when nothing is written. Options: (a) keep; (b) print only
-   `<ns>: <key>` and whether it was written; (c) drop the line.
-4. AUTH-025, a non-admin user who already has the first admin's email: is promoted to admin and
-   their password replaced. Options: (a) keep; (b) leave that user alone and print why, so no admin
-   is created; (c) promote, keep the password.
-5. AUTH-018, a key deleted earlier in the same process is not seeded again (the namespace is cached).
-   Options: (a) keep; (b) `save_setting` checks the database, not the cache; (c) `delete_setting`
-   also unloads the cache.
-6. AUTH-016, a blank existing row is overwritten by the seed. Options: (a) keep (a key the admin
-   left blank gets the default); (b) never touch an existing row (what the hosts'
-   `DefaultSchedules` do by hand).
+| AUTH-012 | host contract | confirmed | none |
+| AUTH-013 | host contract | disputed: [#16](https://github.com/gabrieletassoni/thecore_auth_commons/issues/16) | none |
+| AUTH-014 | host contract | disputed: [#15](https://github.com/gabrieletassoni/thecore_auth_commons/issues/15) | none |
+| AUTH-015 | host contract | confirmed | none |
+| AUTH-016 | host contract | confirmed | none |
+| AUTH-017 | security | disputed: [#17](https://github.com/gabrieletassoni/thecore_auth_commons/issues/17) | none |
+| AUTH-018 | data integrity | disputed: [#18](https://github.com/gabrieletassoni/thecore_auth_commons/issues/18) | none |
+| AUTH-019 | host contract | confirmed | none |
+| AUTH-020 | security | confirmed | existing, not id-named: `test/seed_first_admin_test.rb` |
+| AUTH-021 | security | confirmed | existing, not id-named: `test/seed_first_admin_test.rb` |
+| AUTH-022 | security | confirmed | existing, not id-named: `test/seed_first_admin_test.rb` |
+| AUTH-023 | security | confirmed | existing, not id-named: `test/seed_first_admin_test.rb` |
+| AUTH-024 | security | confirmed | existing, not id-named: `test/seed_first_admin_test.rb` |
+| AUTH-025 | security | disputed: [#19](https://github.com/gabrieletassoni/thecore_auth_commons/issues/19) | none |
+| AUTH-026 | security | confirmed | none |
+| AUTH-027 | data integrity | confirmed | none |
+| AUTH-028 | host contract | confirmed | none |
 
 **AUTH-012 A seed value fills a missing key.** Given no row for `p`.`str`, when
 `Thecore::Seed.save_setting(:p, :str, "x")` (ns and key as symbols or strings), then one row
 `ns: "p", key: "str", raw: "x", kind: "string"`; `30` is stored as `"30"`, `-75` as `"-75"`.
 
-**AUTH-013 A seeded `true` is stored as `"t"`.** Given no row for `p`.`truev`, when
-`save_setting(:p, :truev, true)`, then the row's `raw` is `"t"` (Active Record's cast of `true`
-to a string column), not `"true"`.
+**AUTH-013 A seeded `true` is stored as `"t"`.** *Today*: given no row for `p`.`truev`, when `save_setting(:p, :truev, true)`, then the row's `raw` is `"t"` (Active Record's cast of `true` to a string column), not `"true"`. *Intended* (maintainer, 2026-12-11): booleans are stored as `"true"` / `"false"`, other values unchanged (`30` → `"30"`); existing rows holding exactly `"t"` / `"f"` become `"true"` / `"false"` through a data migration released with the fix ([#16](https://github.com/gabrieletassoni/thecore_auth_commons/issues/16)).
 
-**AUTH-014 A blank seed value writes nothing.** Given no row for the key, when `save_setting` with
-`nil`, `""`, `"  "` or `false`, then no row is written and `Settings.ns(ns)[key]` reads `""`; a
-seeded `false` is never stored as `"false"` (thecore_auth_commons#15).
+**AUTH-014 A blank seed value writes nothing.** *Today*: given no row for the key, when `save_setting` with `nil`, `""`, `"  "` or `false`, then no row is written and `Settings.ns(ns)[key]` reads `""`; a seeded `false` is never stored as `"false"`. *Intended* (maintainer, 2026-12-11): with `nil`, `""` or `"  "` a row with blank `raw` is written; `false` is not blank and is stored as `"false"` ([#15](https://github.com/gabrieletassoni/thecore_auth_commons/issues/15)).
 
 **AUTH-015 A seed never overwrites a value.** Given a row with `raw: "a"`, when `save_setting`
 with `"b"` or with `nil`, then `raw` stays `"a"`.
@@ -133,13 +105,9 @@ with `"b"` or with `nil`, then `raw` stays `"a"`.
 **AUTH-016 A seed fills a blank row.** Given a row with `raw: ""`, when `save_setting` with `"y"`,
 then `raw` becomes `"y"`.
 
-**AUTH-017 The seed log shows the value.** When `save_setting(ns, key, value)`, whether or not it
-writes, then stdout gets `Saving setting if nil <ns>: <key> = <value>` with the value in clear
-(`Saving setting if nil p: str = x`).
+**AUTH-017 The seed log shows the value.** *Today*: when `save_setting(ns, key, value)`, whether or not it writes, then stdout gets `Saving setting if nil <ns>: <key> = <value>` with the value in clear (`Saving setting if nil p: str = x`). *Intended* (maintainer, 2026-12-11): stdout names only `<ns>: <key>` and whether a row was written, never the value ([#17](https://github.com/gabrieletassoni/thecore_auth_commons/issues/17)).
 
-**AUTH-018 A key deleted in the same process is not seeded again.** Given `save_setting(:q, :one,
-"1")`, then the row deleted (`delete_setting(:q, :one)`) without `Settings.unload!`, when
-`save_setting(:q, :one, "2")`, then no row is written: the cached namespace still answers `"1"`.
+**AUTH-018 A key deleted in the same process is not seeded again.** *Today*: given `save_setting(:q, :one, "1")`, then the row deleted (`delete_setting(:q, :one)`) without `Settings.unload!`, when `save_setting(:q, :one, "2")`, then no row is written: the cached namespace still answers `"1"`. *Intended* (maintainer, 2026-12-11): `save_setting` checks the database row, not the cache, so the second call writes `raw: "2"` ([#18](https://github.com/gabrieletassoni/thecore_auth_commons/issues/18)).
 
 **AUTH-019 `delete_setting` removes a key.** Given a row for `p`.`str`, when
 `Thecore::Seed.delete_setting(:p, :str)` (symbols or strings), then every row with that ns and key
@@ -168,9 +136,7 @@ never shows it; the value is used as given (`short` is accepted: the save skips 
 `seed_first_admin`, then the error is raised again and no password file remains, so the next seed
 retries.
 
-**AUTH-025 A user holding the admin email is promoted.** Given no admin and a non-admin user
-`admin@ex.test` with password `Pre#Pass12`, when `seed_first_admin` with `BASE_DOMAIN=ex.test`,
-then that same user gets `admin: true` and the new password (`Pre#Pass12` no longer valid).
+**AUTH-025 A user holding the admin email is promoted.** *Today*: given no admin and a non-admin user `admin@ex.test` with password `Pre#Pass12`, when `seed_first_admin` with `BASE_DOMAIN=ex.test`, then that same user gets `admin: true` and the new password (`Pre#Pass12` no longer valid). *Intended* (maintainer, 2026-12-11): that user is left unchanged (not admin, `Pre#Pass12` still valid), stdout says why, no admin is created and no password file is written ([#19](https://github.com/gabrieletassoni/thecore_auth_commons/issues/19)).
 
 **AUTH-026 Generated passwords meet the policy.** When `generate_secure_password(length)`, then a
 string of `length` characters (default 20) from `a-z A-Z 0-9 ! @ # $ % & * ? - _ + =` with at
