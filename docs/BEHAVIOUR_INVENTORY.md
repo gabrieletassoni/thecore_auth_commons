@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_auth_commons
 
-- **ATOM**: thecore_auth_commons, release line 3 (3.14.0)
+- **ATOM**: thecore_auth_commons, release line 3 (3.14.1)
 - **Last full audit**: none
 - **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
@@ -114,7 +114,8 @@ then `raw` becomes `"y"`.
 
 **AUTH-017 The seed log never shows the value.** When `save_setting(ns, key, value)`, then stdout
 gets `Seed setting <ns>: <key> written` or `Seed setting <ns>: <key> kept`
-(`Seed setting p: secret written`), never the value. Fixed in 3.14.0 ([#17](https://github.com/gabrieletassoni/thecore_auth_commons/issues/17)): before it,
+(`Seed setting p: secret written`), never the value; `written` only when a row is created or a
+blank one gets a value (a blank key seeded blank again is `kept`, 3.14.1). Fixed in 3.14.0 ([#17](https://github.com/gabrieletassoni/thecore_auth_commons/issues/17)): before it,
 every call printed `Saving setting if nil <ns>: <key> = <value>` with the value in clear.
 
 **AUTH-018 A key deleted in the same process is seeded again.** Given `save_setting(:q, :one, "1")`,

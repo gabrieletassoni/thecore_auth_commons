@@ -51,6 +51,12 @@ class SeedTest < ActiveSupport::TestCase
     assert_equal "Seed setting p: secret kept\n", kept
   end
 
+  test 'AUTH-017 a blank key seeded blank again is kept, not written' do
+    save :p, :empty, nil
+
+    assert_equal "Seed setting p: empty kept\n", save(:p, :empty, '')
+  end
+
   test 'AUTH-018 a key deleted earlier in the same process is seeded again' do
     save :q, :one, '1'
     capture_io { Thecore::Seed.delete_setting(:q, :one) }
