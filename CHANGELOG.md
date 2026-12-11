@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.13.1] - 2026-12-11
+
+### Fixed
+- **`User#has_role?`** (thecore_auth_commons#14, Behaviour inventory AUTH-011) answered false for every role: it compared `Role` records with a String. Now true when the user has a Role with that name, given as String or Symbol, in any letter case (Role names are unique in any case). **Hosts:** a workaround that queries `user.roles` directly can go back to `has_role?`; check any `has_role?` branch that was dead until now.
+
 ## [3.13.0] - 2026-12-09
 
 ### Added
