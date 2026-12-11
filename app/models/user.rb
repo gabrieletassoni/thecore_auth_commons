@@ -55,8 +55,9 @@ class User < ApplicationRecord
     email
   end
   
+  # True when the user has a Role with that name (String or Symbol, exact match) (#14).
   def has_role? role
-    roles.include? role.to_s
+    roles.any? { |r| r.name == role.to_s }
   end
   
   def authenticate password
