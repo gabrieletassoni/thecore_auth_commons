@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.14.1] - 2026-12-11
+
+### Fixed
+- `Thecore::Seed.save_setting` logged `written` on every seed run for a key that is blank and seeded blank (every `smtp.*` key of thecore_backend_commons), and rewrote the row: such a key is now `kept` and untouched (AUTH-017).
+
 ## [3.14.0] - 2026-12-11
 
 ### Fixed
