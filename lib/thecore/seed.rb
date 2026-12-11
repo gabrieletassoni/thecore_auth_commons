@@ -7,10 +7,10 @@ module Thecore
     # as "". The log never shows the value: seeds carry secrets.
     def self.save_setting ns, setting, value
       row = ::ThecoreSettings::Setting.find_or_initialize_by(ns: ns.to_s, key: setting.to_s)
-      written = row.new_record? || row.raw.blank?
+      raw = value.to_s.presence || ''
+      written = row.new_record? || (row.raw.blank? && raw.present?)
       if written
-        value = value.to_s
-        row.update!(raw: value.presence || '')
+        row.update!(raw: raw)
         ::Settings.unload!
       end
       puts "Seed setting #{ns}: #{setting} #{written ? 'written' : 'kept'}"
