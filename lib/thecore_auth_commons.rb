@@ -72,6 +72,12 @@ module ThecoreAuthCommons
     return if User.where(admin: true).exists?
 
     email = "admin@#{ENV["BASE_DOMAIN"].presence || "example.com"}"
+    # AUTH-025 (#19): an existing non-admin user with that email is never taken over
+    if User.where(email: email).exists?
+      puts "Admin #{email} NON creato: esiste già un utente non admin con questa email. Rendilo admin a mano o cambia BASE_DOMAIN."
+      return
+    end
+
     password = ENV["ADMIN_PASSWORD"].presence
     unless password
       generated_password_file = File.join(storage_dir.to_s, INITIAL_ADMIN_PASSWORD_FILE)

@@ -1,8 +1,8 @@
 # Behaviour inventory: thecore_auth_commons
 
-- **ATOM**: thecore_auth_commons, release line 3 (3.13.1)
+- **ATOM**: thecore_auth_commons, release line 3 (3.14.0)
 - **Last full audit**: none
-- **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed; #15–#19 disputed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -47,8 +47,7 @@ What a host gets on `thecore:db:seed`: `Thecore::Seed.save_setting` / `delete_se
 this gem's `db/seeds.rb` (first admin, then the `Predicate` / `Action` / `Target` vocabularies);
 the `thecore:db:seed|init|update|reset` rake tasks (`lib/tasks/thecore_auth_commons_tasks.rake`).
 Internal: the `Zeitwerk::Loader.eager_load_all` and the `fill` helper of `db/seeds.rb`.
-Probed in the Dummy app on PostgreSQL with thecore_settings 3.7.0 (2026-12-11), except the rake
-tasks (read only).
+Probed in the Dummy app on PostgreSQL with thecore_settings 3.7.0 (2026-12-11).
 
 Callers outside this ATOM (2026-12-11):
 - `save_setting`, from the `db/seeds.rb` of thecore_backend_commons (`main.app_name`, every
@@ -63,8 +62,8 @@ Callers outside this ATOM (2026-12-11):
   `use_time_enabled?` as `raw == "true"`; `pdf_share.password`; mytrack, mywarehouse-bancolini,
   -default, -depetro (`gaweb.password`, `""`), -imas, mydeli-default) and from a myiot integration
   test. Hosts rely on its overwrite rule: mytask's, mydeli's and mydeli-luxottica's
-  `lib/default_schedules.rb` avoid it because it overwrites a blank Setting, and
-  mydeli-luxottica's `lib/oracle_settings.rb` because it prints the value.
+  `lib/default_schedules.rb` avoid it because it fills a blank Setting (AUTH-016), and
+  mydeli-luxottica's `lib/oracle_settings.rb` because it printed the value until 3.14.0.
 - `delete_setting`, from the seeds of corporate-printers and mydeli_models.
 - `seed_first_admin` and `generate_secure_password`: no caller outside this ATOM (the latter is
   also used by `check_user` and `align_user`, OAuth and LDAP seams).
@@ -73,31 +72,39 @@ Callers outside this ATOM (2026-12-11):
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-012 | host contract | confirmed | none |
-| AUTH-013 | host contract | disputed: [#16](https://github.com/gabrieletassoni/thecore_auth_commons/issues/16) | none |
-| AUTH-014 | host contract | disputed: [#15](https://github.com/gabrieletassoni/thecore_auth_commons/issues/15) | none |
-| AUTH-015 | host contract | confirmed | none |
-| AUTH-016 | host contract | confirmed | none |
-| AUTH-017 | security | disputed: [#17](https://github.com/gabrieletassoni/thecore_auth_commons/issues/17) | none |
-| AUTH-018 | data integrity | disputed: [#18](https://github.com/gabrieletassoni/thecore_auth_commons/issues/18) | none |
-| AUTH-019 | host contract | confirmed | none |
-| AUTH-020 | security | confirmed | existing, not id-named: `test/seed_first_admin_test.rb` |
-| AUTH-021 | security | confirmed | existing, not id-named: `test/seed_first_admin_test.rb` |
-| AUTH-022 | security | confirmed | existing, not id-named: `test/seed_first_admin_test.rb` |
-| AUTH-023 | security | confirmed | existing, not id-named: `test/seed_first_admin_test.rb` |
-| AUTH-024 | security | confirmed | existing, not id-named: `test/seed_first_admin_test.rb` |
-| AUTH-025 | security | disputed: [#19](https://github.com/gabrieletassoni/thecore_auth_commons/issues/19) | none |
-| AUTH-026 | security | confirmed | none |
-| AUTH-027 | data integrity | confirmed | none |
-| AUTH-028 | host contract | confirmed | none |
+| AUTH-012 | host contract | confirmed | `test/seed_test.rb` |
+| AUTH-013 | host contract | confirmed | `test/seed_test.rb`, `test/seeded_booleans_migration_test.rb` |
+| AUTH-014 | host contract | confirmed | `test/seed_test.rb` |
+| AUTH-015 | host contract | confirmed | `test/seed_test.rb` |
+| AUTH-016 | host contract | confirmed | `test/seed_test.rb` |
+| AUTH-017 | security | confirmed | `test/seed_test.rb` |
+| AUTH-018 | data integrity | confirmed | `test/seed_test.rb` |
+| AUTH-019 | host contract | confirmed | `test/seed_test.rb` |
+| AUTH-020 | security | confirmed | `test/seed_first_admin_test.rb` |
+| AUTH-021 | security | confirmed | `test/seed_first_admin_test.rb` |
+| AUTH-022 | security | confirmed | `test/seed_first_admin_test.rb` |
+| AUTH-023 | security | confirmed | `test/seed_first_admin_test.rb` |
+| AUTH-024 | security | confirmed | `test/seed_first_admin_test.rb` |
+| AUTH-025 | security | confirmed | `test/seed_first_admin_test.rb` |
+| AUTH-026 | security | confirmed | `test/seed_vocabularies_test.rb` |
+| AUTH-027 | data integrity | confirmed | `test/seed_vocabularies_test.rb` |
+| AUTH-028 | host contract | confirmed | `test/thecore_db_tasks_test.rb` |
 
 **AUTH-012 A seed value fills a missing key.** Given no row for `p`.`str`, when
 `Thecore::Seed.save_setting(:p, :str, "x")` (ns and key as symbols or strings), then one row
-`ns: "p", key: "str", raw: "x", kind: "string"`; `30` is stored as `"30"`, `-75` as `"-75"`.
+`ns: "p", key: "str", raw: "x", kind: "string"`; values are stored as their string (`30` as `"30"`,
+`-75` as `"-75"`).
 
-**AUTH-013 A seeded `true` is stored as `"t"`.** *Today*: given no row for `p`.`truev`, when `save_setting(:p, :truev, true)`, then the row's `raw` is `"t"` (Active Record's cast of `true` to a string column), not `"true"`. *Intended* (maintainer, 2026-12-11): booleans are stored as `"true"` / `"false"`, other values unchanged (`30` → `"30"`); existing rows holding exactly `"t"` / `"f"` become `"true"` / `"false"` through a data migration released with the fix ([#16](https://github.com/gabrieletassoni/thecore_auth_commons/issues/16)).
+**AUTH-013 A seeded boolean is stored as `"true"` / `"false"`.** Given no row for `p`.`truev`, when
+`save_setting(:p, :truev, true)`, then the row's `raw` is `"true"` (`false` gives `"false"`); the
+migration `ConvertSeededBooleans` turns existing rows holding exactly `"t"` or `"f"` into
+`"true"` or `"false"` and leaves `"tf"`, `"T"` and `""` alone. Fixed in 3.14.0 ([#16](https://github.com/gabrieletassoni/thecore_auth_commons/issues/16)):
+before it, `true` was stored as `"t"` (Active Record's cast to a string column).
 
-**AUTH-014 A blank seed value writes nothing.** *Today*: given no row for the key, when `save_setting` with `nil`, `""`, `"  "` or `false`, then no row is written and `Settings.ns(ns)[key]` reads `""`; a seeded `false` is never stored as `"false"`. *Intended* (maintainer, 2026-12-11): with `nil`, `""` or `"  "` a row with blank `raw` is written; `false` is not blank and is stored as `"false"` ([#15](https://github.com/gabrieletassoni/thecore_auth_commons/issues/15)).
+**AUTH-014 A blank seed value writes a blank row.** Given no row for the key, when `save_setting`
+with `nil`, `""` or `"  "`, then a row with `raw: ""` is written and `Settings.ns(ns)[key]` reads
+`""`; `false` is not blank and is stored as `"false"`. Fixed in 3.14.0 ([#15](https://github.com/gabrieletassoni/thecore_auth_commons/issues/15)): before it,
+with thecore_settings >= 3.7.0, no row was written, and `false` was treated as blank.
 
 **AUTH-015 A seed never overwrites a value.** Given a row with `raw: "a"`, when `save_setting`
 with `"b"` or with `nil`, then `raw` stays `"a"`.
@@ -105,9 +112,16 @@ with `"b"` or with `nil`, then `raw` stays `"a"`.
 **AUTH-016 A seed fills a blank row.** Given a row with `raw: ""`, when `save_setting` with `"y"`,
 then `raw` becomes `"y"`.
 
-**AUTH-017 The seed log shows the value.** *Today*: when `save_setting(ns, key, value)`, whether or not it writes, then stdout gets `Saving setting if nil <ns>: <key> = <value>` with the value in clear (`Saving setting if nil p: str = x`). *Intended* (maintainer, 2026-12-11): stdout names only `<ns>: <key>` and whether a row was written, never the value ([#17](https://github.com/gabrieletassoni/thecore_auth_commons/issues/17)).
+**AUTH-017 The seed log never shows the value.** When `save_setting(ns, key, value)`, then stdout
+gets `Seed setting <ns>: <key> written` or `Seed setting <ns>: <key> kept`
+(`Seed setting p: secret written`), never the value. Fixed in 3.14.0 ([#17](https://github.com/gabrieletassoni/thecore_auth_commons/issues/17)): before it,
+every call printed `Saving setting if nil <ns>: <key> = <value>` with the value in clear.
 
-**AUTH-018 A key deleted in the same process is not seeded again.** *Today*: given `save_setting(:q, :one, "1")`, then the row deleted (`delete_setting(:q, :one)`) without `Settings.unload!`, when `save_setting(:q, :one, "2")`, then no row is written: the cached namespace still answers `"1"`. *Intended* (maintainer, 2026-12-11): `save_setting` checks the database row, not the cache, so the second call writes `raw: "2"` ([#18](https://github.com/gabrieletassoni/thecore_auth_commons/issues/18)).
+**AUTH-018 A key deleted in the same process is seeded again.** Given `save_setting(:q, :one, "1")`,
+then `delete_setting(:q, :one)`, when `save_setting(:q, :one, "2")`, then the row holds `"2"` and
+`Settings.ns(:q)[:one]` reads `"2"`: `save_setting` reads the row, not the cached namespace, and
+unloads the cache after a write. Fixed in 3.14.0 ([#18](https://github.com/gabrieletassoni/thecore_auth_commons/issues/18)): before it, the cached namespace
+still answered `"1"` and nothing was written.
 
 **AUTH-019 `delete_setting` removes a key.** Given a row for `p`.`str`, when
 `Thecore::Seed.delete_setting(:p, :str)` (symbols or strings), then every row with that ns and key
@@ -136,7 +150,11 @@ never shows it; the value is used as given (`short` is accepted: the save skips 
 `seed_first_admin`, then the error is raised again and no password file remains, so the next seed
 retries.
 
-**AUTH-025 A user holding the admin email is promoted.** *Today*: given no admin and a non-admin user `admin@ex.test` with password `Pre#Pass12`, when `seed_first_admin` with `BASE_DOMAIN=ex.test`, then that same user gets `admin: true` and the new password (`Pre#Pass12` no longer valid). *Intended* (maintainer, 2026-12-11): that user is left unchanged (not admin, `Pre#Pass12` still valid), stdout says why, no admin is created and no password file is written ([#19](https://github.com/gabrieletassoni/thecore_auth_commons/issues/19)).
+**AUTH-025 A user holding the admin email is left alone.** Given no admin and a non-admin user
+`admin@ex.test` with password `Pre#Pass12`, when `seed_first_admin` with `BASE_DOMAIN=ex.test`,
+then that user stays non-admin with `Pre#Pass12`, no admin is created, no password file is written
+and stdout says `Admin admin@ex.test NON creato: esiste già un utente non admin con questa email.`
+Fixed in 3.14.0 ([#19](https://github.com/gabrieletassoni/thecore_auth_commons/issues/19)): before it, that user was made admin and their password replaced.
 
 **AUTH-026 Generated passwords meet the policy.** When `generate_secure_password(length)`, then a
 string of `length` characters (default 20) from `a-z A-Z 0-9 ! @ # $ % & * ? - _ + =` with at
@@ -152,7 +170,7 @@ plus every `ApplicationRecord` subclass underscored (Dummy: `role_user`, `role`,
 **AUTH-028 `thecore:db:*` tasks.** When `thecore:db:seed`, then each `Rails::Engine` subclass's
 seeds load in `Rails::Engine.subclasses` order, then the host's `db:seed`; `thecore:db:init` runs
 `db:create`, `db:migrate`, `thecore:db:seed`; `thecore:db:update` runs `thecore:db:init`;
-`thecore:db:reset` runs `db:drop`, then `thecore:db:init`. (Read only.)
+`thecore:db:reset` runs `db:drop`, then `thecore:db:init`.
 
 ## Optional integrations
 
