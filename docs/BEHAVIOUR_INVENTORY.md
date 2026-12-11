@@ -37,7 +37,7 @@ it answered false for every role; hosts had to query the roles directly.
 
 | id | given / when / then | risk | status | test |
 | --- | --- | --- | --- | --- |
-| AUTH-011 | given a user linked to a Role named `supervisor`, when `has_role?("supervisor")` or `has_role?(:supervisor)`, then true; for a role name the user is not linked to (existing or not), or for a user without roles, then false; the name matches exactly | correctness | confirmed | `test/user_has_role_test.rb` |
+| AUTH-011 | given a user linked to a Role named `supervisor`, when `has_role?("supervisor")` or `has_role?(:supervisor)`, then true; for a role name the user is not linked to (existing or not), or for a user without roles, then false; the name matches in any letter case (Role names are unique in any case), otherwise exactly (`super`, `supervisor ` answer false) | correctness | confirmed | `test/user_has_role_test.rb` |
 
 ## Optional integrations
 
