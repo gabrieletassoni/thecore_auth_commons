@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.16.1] - 2026-12-12
+
+### Fixed
+- **`role_users` is no longer unique** (AUTH-039): 3.16.0 added a unique index on `(role_id, user_id)`, and its migration deleted repeated user links, which hosts use on purpose (MyApp's `task_type_id`: one link per task type). The 3.16.0 migration no longer touches `role_users`, `DropUniqueIndexOnRoleUsers` drops the index where 3.16.0 created it, and `MergeCaseDuplicateUsers` moves a copy's user links instead of deleting the ones the oldest user already had. `permissions` and `permission_roles` stay unique. **Hosts: take 3.16.1, never 3.16.0.**
+
 ## [3.16.0] - 2026-12-12
 
 Phase B of the ATOM test standard (thecore#43): the full behaviour inventory confirmed seam by seam with the maintainer and every disputed entry fixed. **Upgrade thecore_ui_rails_admin to 3.12.0 together** (LdapServer's RailsAdmin configuration moved there). Six migrations: run `thecore:db:update`.

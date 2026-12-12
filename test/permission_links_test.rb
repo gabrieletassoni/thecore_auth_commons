@@ -2,14 +2,14 @@
 
 require 'test_helper'
 
-# Permission rows and the role links, unique in the database (AUTH-037, AUTH-039; #25). The
+# Permission rows and permission links unique in the database (AUTH-037, AUTH-039; #25); user links
+# never (hosts add columns to role_users, e.g. MyApp's task_type_id: one link per task type). The
 # migration tests drop the indexes inside the test's transaction (PostgreSQL DDL is transactional),
 # store duplicates as older versions could, then run the migration.
 class PermissionLinksTest < ActiveSupport::TestCase
   PASSWORD = 'Local-Pass-123!'
   INDEXES = {
     permissions: [:predicate_id, :action_id, :target_id],
-    role_users: [:role_id, :user_id],
     permission_roles: [:role_id, :permission_id]
   }.freeze
 
@@ -27,12 +27,12 @@ class PermissionLinksTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::RecordNotUnique) { duplicate.save!(validate: false) }
   end
 
-  test 'AUTH-039 a role linked twice to a user is a validation error, and refused by the database' do
+  test 'AUTH-039 a role may be linked to a user more than once: hosts tell the links apart' do
     @user.roles << @role
+    RoleUser.create!(user: @user, role: @role)
 
-    assert_raises(ActiveRecord::RecordInvalid) { @user.roles << @role }
-    assert_raises(ActiveRecord::RecordNotUnique) { RoleUser.new(user: @user, role: @role).save!(validate: false) }
-    assert_equal 1, RoleUser.where(user: @user, role: @role).count
+    assert_equal 2, RoleUser.where(user: @user, role: @role).count
+    assert_not unique_index?(:role_users, [:role_id, :user_id])
   end
 
   test 'AUTH-039 a permission linked twice to a role is a validation error, and refused by the database' do
@@ -53,19 +53,28 @@ class PermissionLinksTest < ActiveSupport::TestCase
     PermissionRole.new(role: @role, permission: kept).save!(validate: false)
     PermissionRole.new(role: @role, permission: copy).save!(validate: false)
     PermissionRole.new(role: other_role, permission: copy).save!(validate: false)
-    2.times { RoleUser.new(user: @user, role: @role).save!(validate: false) }
+    2.times { RoleUser.create!(user: @user, role: @role) }
 
     run_migration
 
     assert_equal [kept.id], Permission.pluck(:id)
     assert_equal [[@role.id, kept.id], [other_role.id, kept.id]].sort,
                  PermissionRole.pluck(:role_id, :permission_id).sort
-    assert_equal 1, RoleUser.where(user: @user, role: @role).count
+    assert_equal 2, RoleUser.where(user: @user, role: @role).count, 'user links are never touched'
     INDEXES.each { |table, columns| assert unique_index?(table, columns), "#{table} #{columns}" }
   end
 
   test 'AUTH-037 AUTH-039 the migration runs again where the indexes exist' do
     assert_nothing_raised { run_migration }
+  end
+
+  test 'AUTH-039 the role_users index 3.16.0 created is dropped' do
+    ActiveRecord::Base.connection.add_index(:role_users, [:role_id, :user_id], unique: true, if_not_exists: true)
+
+    require Dir[ThecoreAuthCommons::Engine.root.join('db/migrate/*_drop_unique_index_on_role_users.rb')].sole
+    ActiveRecord::Migration.suppress_messages { DropUniqueIndexOnRoleUsers.new.migrate(:up) }
+
+    assert_not unique_index?(:role_users, [:role_id, :user_id])
   end
 
   test 'AUTH-040 destroying a vocabulary row, a role, a permission or a user takes its dependants' do

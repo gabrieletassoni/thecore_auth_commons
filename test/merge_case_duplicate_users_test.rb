@@ -31,7 +31,7 @@ class MergeCaseDuplicateUsersTest < ActiveSupport::TestCase
 
     assert_not User.exists?(copy.id)
     kept.reload
-    assert_equal %w[own shared], kept.roles.map(&:name).sort
+    assert_equal %w[own shared], kept.roles.map(&:name).uniq.sort
     assert kept.admin?
     assert_equal [kept.id], note_user_ids
   end
