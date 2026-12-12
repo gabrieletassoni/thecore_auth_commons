@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **The LDAP import can be scheduled**: the seeds create the blank (off) Setting `schedules.cron_for_background_ldap_import_job`; a cron expression there schedules `BackgroundLdapImportJob` (#48, AUTH-081; the "run now" RailsAdmin action is thecore_ui_rails_admin#42).
 - **The LDAP import locks users who left the directory or are disabled in AD** (#50, AUTH-084), only after a complete search, never the last unlocked admin, marking `users.locked_by_ldap` (migration `AddLockedByLdapToUsers`); it unlocks them when they come back enabled; locks set by hand stay.
 - **LDAP transport per server** (#43, AUTH-078): `ldap_servers.transport` = `plain`, `ldaps_unverified`, `ldaps_customer_ca` (with `ca_certificate`, PEM) or `ldaps_system_ca`; the last two verify the certificate chain and the host name. Existing servers keep their behaviour (`use_ssl` true → `ldaps_unverified`); `use_ssl` stays, mirroring the transport, and a client setting only it keeps the old meaning. Every LDAP caller connects through `LdapServer#ldap`. Migration `AddTransportToLdapServers`.
 - **OAuth users are matched by the provider's id** (#40, AUTH-070): the first Google / Entra ID sign-in of a user stores `users.oauth_provider` + `oauth_uid` (migration `AddOauthIdentityToUsers`), later sign-ins find the user by them; another id with a linked email is refused. `check_user` takes `uid:` (without it, email only: model_driven_api#13).

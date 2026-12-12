@@ -24,3 +24,7 @@ end
 fill :predicates
 fill :actions
 fill :targets
+
+# The LDAP user import's schedule (AUTH-081): blank = off; an admin sets a cron expression per
+# installation, and thecore_background_jobs turns it into the recurring BackgroundLdapImportJob.
+Thecore::Seed.save_setting :schedules, :cron_for_background_ldap_import_job, ""
