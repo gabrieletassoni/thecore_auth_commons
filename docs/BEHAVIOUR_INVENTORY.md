@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -412,25 +412,27 @@ Callers outside this gem:
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-072 | data integrity | proposed | |
-| AUTH-073 | external integrations | proposed | |
-| AUTH-074 | security | proposed | existing, not id-named: `test/ldap_server_admin_password_test.rb` |
-| AUTH-075 | host contract | proposed | existing, not id-named: `test/ldap_server_json_attrs_test.rb` |
-| AUTH-076 | external integrations | proposed | existing, not id-named: `test/ldap_server_test_connection_test.rb` |
-| AUTH-077 | data integrity | proposed | existing, not id-named: `test/ldap_server_removal_test.rb` |
-| AUTH-078 | security | proposed | |
-| AUTH-079 | security | proposed | |
-| AUTH-080 | host contract | proposed | |
+| AUTH-072 | data integrity | disputed: [#44](https://github.com/gabrieletassoni/thecore_auth_commons/issues/44) | |
+| AUTH-073 | external integrations | disputed: [#44](https://github.com/gabrieletassoni/thecore_auth_commons/issues/44) | |
+| AUTH-074 | security | confirmed | existing, not id-named: `test/ldap_server_admin_password_test.rb` |
+| AUTH-075 | host contract | confirmed | existing, not id-named: `test/ldap_server_json_attrs_test.rb` |
+| AUTH-076 | external integrations | confirmed | existing, not id-named: `test/ldap_server_test_connection_test.rb` |
+| AUTH-077 | data integrity | confirmed | existing, not id-named: `test/ldap_server_removal_test.rb` |
+| AUTH-078 | security | disputed: [#43](https://github.com/gabrieletassoni/thecore_auth_commons/issues/43) | |
+| AUTH-079 | security | disputed: [#46](https://github.com/gabrieletassoni/thecore_auth_commons/issues/46) | |
+| AUTH-080 | host contract | disputed: [#45](https://github.com/gabrieletassoni/thecore_auth_commons/issues/45) | |
 
-**AUTH-072 Fields.** When an `LdapServer` is validated, then `host` and `base_dn` are required
+**AUTH-072 Fields.** *Today*: When an `LdapServer` is validated, then `host` and `base_dn` are required
 (`Host can't be blank`, `Base DN can't be blank`); a new one defaults to port `389`, priority `1`,
 `use_ssl` false, `auth_field` `userPrincipalName`. Nothing else is checked: port `-5`, priority
 `nil`, a blank `auth_field` (searched as `(=email)`), and a second server with the same host and
 base DN are all valid.
+*Intended* (maintainer, 2026-12-12, [#44](https://github.com/gabrieletassoni/thecore_auth_commons/issues/44)): port an integer 1..65535, priority an integer, `auth_field` required, host + base DN unique.
 
-**AUTH-073 Order.** When servers are listed (`LdapServer.all`, every LDAP caller), then by `priority`
+**AUTH-073 Order.** *Today*: When servers are listed (`LdapServer.all`, every LDAP caller), then by `priority`
 ascending (`default_scope`); servers with the same priority come in no fixed order (probe: `a`, `c`
 for two priority-1 servers created `a`, `c`).
+*Intended* (maintainer, 2026-12-12, [#44](https://github.com/gabrieletassoni/thecore_auth_commons/issues/44)): by priority, then id.
 
 **AUTH-074 Write-only admin password.** When an `LdapServer` is serialized (`serializable_hash`,
 `as_json`, any `only`/`except`/`methods`), then `admin_password` is never in it; it is in
@@ -450,25 +452,22 @@ reason; an unresolvable or refusing host → failure with the error's message; i
 `"ldap <its id>"` becomes `"local"` (record and roles kept; signing in again needs a local password
 set by hand); users of other servers are untouched.
 
-**AUTH-078 Transport.** When any LDAP caller connects, then `use_ssl` true means LDAPS
+**AUTH-078 Transport.** *Today*: When any LDAP caller connects, then `use_ssl` true means LDAPS
 (`:simple_tls`) with empty `tls_options`, so the server certificate is not verified
 (`OpenSSL::SSL::VERIFY_NONE`); `use_ssl` false means plain LDAP, admin and user passwords sent in
 clear; StartTLS is not offered.
+*Intended* (maintainer, 2026-12-12, [#43](https://github.com/gabrieletassoni/thecore_auth_commons/issues/43)): a per-server transport: plain LDAP; LDAPS unverified; LDAPS verified against the customer's CA (PEM stored on the server); LDAPS verified against the system CAs; existing rows keep today's behaviour (`use_ssl` false → plain, true → unverified).
 
-**AUTH-079 Stored admin password.** When an admin password is saved, then it is stored in clear in
+**AUTH-079 Stored admin password.** *Today*: When an admin password is saved, then it is stored in clear in
 `ldap_servers.admin_password` (encryption is release/4, host ADR 0046).
+*Intended* (maintainer, 2026-12-12, [#46](https://github.com/gabrieletassoni/thecore_auth_commons/issues/46)): encrypted at rest in release/3 (Active Record Encryption), existing clear rows still readable and migrated, no new mandatory host configuration.
 
-**AUTH-080 RailsAdmin configuration.** Given RailsAdmin is loaded, when the model loads, then it is
+**AUTH-080 RailsAdmin configuration.** *Today*: Given RailsAdmin is loaded, when the model loads, then it is
 listed under the Settings label with the `fa fa-passport` icon and `admin_password` is a
 `:password` field (shown empty in the edit form; a blank submit keeps the stored value). The guard
 `respond_to?(:rails_admin)` is kind A (Optional integrations): the move to thecore_ui_rails_admin
 planned for its Phase A has not happened.
-
-**Open questions**
-1. AUTH-072 almost nothing is validated. (a) bug: port 1..65535, priority an integer, `auth_field` required, host + base DN unique; (b) only `auth_field` required (the blank one searches `(=email)`); (c) keep.
-2. AUTH-073 servers with the same priority come in any order. (a) bug: order by priority, then id; (b) keep.
-3. AUTH-078 LDAPS doesn't verify the certificate and plain LDAP sends passwords in clear. (a) bug: verify with the system CA store (`OpenSSL::SSL::SSLContext::DEFAULT_PARAMS`) plus an optional CA file setting, and offer StartTLS as an encryption choice; (b) only verify the certificate on LDAPS; (c) keep (customer LANs).
-4. AUTH-080 the RailsAdmin configuration still lives here. (a) move it now to thecore_ui_rails_admin (execution ticket pair, ADR 0014 kind A); (b) keep it here, drop the kind A plan.
+*Intended* (maintainer, 2026-12-12, [#45](https://github.com/gabrieletassoni/thecore_auth_commons/issues/45), pair of [thecore_ui_rails_admin#41](https://github.com/gabrieletassoni/thecore_ui_rails_admin/issues/41)): the configuration moves to thecore_ui_rails_admin; this entry is deleted with the code (id not reused).
 
 ## Final abilities
 
@@ -623,7 +622,7 @@ standard adoption (thecore_auth_commons#12, 2026-12-06) per thecore ADR 0014.
 
 | guard | seam | kind | action |
 | --- | --- | --- | --- |
-| `app/models/concerns/rails_admin/ldap_server.rb:7` `respond_to?(:rails_admin)` | LDAP servers | A | moves to thecore_ui_rails_admin (navigation label and icon, write-only `admin_password` as a `:password` field), in its Phase A (thecore_ui_rails_admin#23), released as a pair |
+| `app/models/concerns/rails_admin/ldap_server.rb:7` `respond_to?(:rails_admin)` | LDAP servers | A | moves to thecore_ui_rails_admin (navigation label and icon, write-only `admin_password` as a `:password` field), released as a pair: not done in its Phase A (#23), now #45 here + thecore_ui_rails_admin#41 (2026-12-12) |
 | `app/models/ldap_server.rb:38` `defined?(super)` in `ransackable_attributes` (Ransack, brought by model_driven_api) | LDAP servers | A (proposed) | the "`admin_password` is not ransackable" half belongs where Ransack is loaded: model_driven_api's Phase A (model_driven_api#9) decides between moving it there and a kind B hook; until then the guard stays (security behaviour, not deleted) |
 | `config/initializers/after_initialize.rb:7` `Ability` (unguarded: the host must define it) | Authorization | C | host contract: the host's `Ability` class, into which `ThecoreAuthCommonsCanCanCanConcern` is included; the Dummy app's `test/dummy/app/models/ability.rb` |
 | `config/initializers/concern_cancancan.rb:26` `permission.target.name.classify.constantize rescue permission.target.name.to_sym` | Authorization | C | host contract: `Target` rows name the host's models (seeded from `ApplicationRecord.subclasses`), else the rule applies to the symbol; present and absent cases to test from the Authorization seam |
