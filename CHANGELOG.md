@@ -6,6 +6,7 @@
 - **LDAP groups now drive roles and admin both ways** (#34, AUTH-054, AUTH-095, AUTH-096): a role link LDAP makes is marked with its server (`role_users.ldap_server_id`) and removed when the user leaves the group; admin given by an admin group (`users.admin_granted_by_ldap`) is taken back outside them, never from the last admin. Links and admin flags that existed before, or set by hand, are never touched. Migration `AddLdapMarkers`.
 
 ### Fixed
+- A refused OAuth sign-in shows a translated generic message without the email, and the callback no longer logs the provider's personal data (#41, AUTH-067, AUTH-069).
 - `align_user` never saves a user with a blank email, and a blank email never reaches LDAP (#36, AUTH-056).
 - One message per password confirmation error instead of two (#36, AUTH-057).
 - An LDAP group whose name differs from an existing role only in letter case links that role instead of failing the sign-in with a 500 (#35, AUTH-055).
