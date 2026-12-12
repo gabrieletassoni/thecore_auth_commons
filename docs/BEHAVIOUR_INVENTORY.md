@@ -466,8 +466,8 @@ Callers outside this gem:
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-072 | data integrity | disputed: [#44](https://github.com/gabrieletassoni/thecore_auth_commons/issues/44) | |
-| AUTH-073 | external integrations | disputed: [#44](https://github.com/gabrieletassoni/thecore_auth_commons/issues/44) | |
+| AUTH-072 | data integrity | confirmed | `test/ldap_server_fields_test.rb` |
+| AUTH-073 | external integrations | confirmed | `test/ldap_server_fields_test.rb` |
 | AUTH-074 | security | confirmed | existing, not id-named: `test/ldap_server_admin_password_test.rb` |
 | AUTH-075 | host contract | confirmed | existing, not id-named: `test/ldap_server_json_attrs_test.rb` |
 | AUTH-076 | external integrations | confirmed | existing, not id-named: `test/ldap_server_test_connection_test.rb` |
@@ -476,17 +476,18 @@ Callers outside this gem:
 | AUTH-079 | security | disputed: [#46](https://github.com/gabrieletassoni/thecore_auth_commons/issues/46) | |
 | AUTH-080 | host contract | disputed: [#45](https://github.com/gabrieletassoni/thecore_auth_commons/issues/45) | |
 
-**AUTH-072 Fields.** *Today*: When an `LdapServer` is validated, then `host` and `base_dn` are required
-(`Host can't be blank`, `Base DN can't be blank`); a new one defaults to port `389`, priority `1`,
-`use_ssl` false, `auth_field` `userPrincipalName`. Nothing else is checked: port `-5`, priority
-`nil`, a blank `auth_field` (searched as `(=email)`), and a second server with the same host and
-base DN are all valid.
-*Intended* (maintainer, 2026-12-12, [#44](https://github.com/gabrieletassoni/thecore_auth_commons/issues/44)): port an integer 1..65535, priority an integer, `auth_field` required, host + base DN unique.
+**AUTH-072 Fields.** When an `LdapServer` is validated, then `host` and `base_dn` are required
+(`Host can't be blank`, `Base DN can't be blank`), the port is an integer from 1 to 65535, the
+priority an integer, the auth field present, and no other server has the same host (any letter case)
+and base DN; a new one defaults to port `389`, priority `1`, `use_ssl` false, `auth_field`
+`userPrincipalName`. Fixed in 3.16.0
+([#44](https://github.com/gabrieletassoni/thecore_auth_commons/issues/44)): before it port `-5`,
+priority `nil`, a blank auth field (searched as `(=email)`) and a duplicate server were valid.
 
-**AUTH-073 Order.** *Today*: When servers are listed (`LdapServer.all`, every LDAP caller), then by `priority`
-ascending (`default_scope`); servers with the same priority come in no fixed order (probe: `a`, `c`
-for two priority-1 servers created `a`, `c`).
-*Intended* (maintainer, 2026-12-12, [#44](https://github.com/gabrieletassoni/thecore_auth_commons/issues/44)): by priority, then id.
+**AUTH-073 Order.** When servers are listed (`LdapServer.all`, every LDAP caller), then by `priority`
+ascending, then by id. Fixed in 3.16.0
+([#44](https://github.com/gabrieletassoni/thecore_auth_commons/issues/44)): before it servers with
+the same priority came in no fixed order.
 
 **AUTH-074 Write-only admin password.** When an `LdapServer` is serialized (`serializable_hash`,
 `as_json`, any `only`/`except`/`methods`), then `admin_password` is never in it; it is in
