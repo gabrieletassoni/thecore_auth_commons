@@ -547,9 +547,9 @@ someone types `rails ldap:sync_users` (or enqueues the job by hand).
 | id | risk | status | test |
 | --- | --- | --- | --- |
 | AUTH-081 | host contract | confirmed | `test/ldap_import_entry_points_test.rb` |
-| AUTH-082 | external integrations | confirmed | |
+| AUTH-082 | external integrations | confirmed | `test/ldap_import_test.rb` |
 | AUTH-083 | external integrations | confirmed | `test/ldap_import_test.rb` |
-| AUTH-084 | security | confirmed | `test/ldap_import_test.rb` |
+| AUTH-084 | security | confirmed | `test/ldap_import_locking_test.rb` |
 | AUTH-085 | security | confirmed | `test/ldap_import_test.rb` |
 | AUTH-086 | external integrations | confirmed | `test/ldap_import_test.rb` |
 
@@ -561,14 +561,14 @@ thecore_background_jobs schedule the job; thecore_ui_rails_admin adds an action 
 (its #42). Fixed in 3.16.0 ([#48](https://github.com/gabrieletassoni/thecore_auth_commons/issues/48)):
 before it nothing enqueued or scheduled the job.
 
-**AUTH-082 Import.** When the import runs, then for each server by priority: bind as admin (refused:
-prints `❌ Connessione fallita a <host>` and goes on); search `base_dn` with `(<auth_field>=*)`
-(`(mail=*)`); for each entry, the email is the first value of `auth_field` (an entry without it is
-skipped) and goes to `align_user` as LDAP gives it. It prints, in Italian, a start line, one line per
-server (`Contatto server LDAP: h (priorità: 1)`), `Importando utente: <email>` per entry and
-`== Completato. Utenti importati: N ==`, where N counts every entry handed to `align_user`, saved
-or not (4 entries, one without `mail` → 3). Consequences of `align_user` today: `Luigi@Example.com`
-creates a second user next to `luigi@example.com`, a blank first value creates a user with email `""`.
+**AUTH-082 Import.** When the import runs (`Ldap::Importer`), then for each server by priority, then
+id: bind as admin; search `base_dn` with `(<auth_field>=*)` (`(mail=*)`); for each entry the email
+is the first value of `auth_field`, stripped and downcased (a blank one is skipped), and goes to
+`align_user` (AUTH-051..056, AUTH-095, AUTH-096). It returns the number of users saved and prints
+`== LDAP user import: <n> servers ==`, one line per server with its counts (AUTH-085) and `== Done:
+<n> users imported ==`. Since 3.16.0 the output carries no email and counts only saved users
+(#49); before it the lines were Italian, one per email, and counted every entry handed to
+`align_user`.
 
 **AUTH-083 Failing server.** Given a server that cannot be reached (or refuses the admin bind, or
 fails TLS), when the import reaches it, then it prints `LDAP server <id> (<host>:<port>) failed:
