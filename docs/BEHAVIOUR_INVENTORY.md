@@ -75,7 +75,7 @@ Callers outside this gem:
 | AUTH-031 | security | confirmed | `test/abilities_test.rb` |
 | AUTH-032 | security | confirmed | `test/abilities_test.rb` |
 | AUTH-033 | security | confirmed | `test/abilities_test.rb` |
-| AUTH-034 | host contract | disputed: [#22](https://github.com/gabrieletassoni/thecore_auth_commons/issues/22) | |
+| AUTH-034 | host contract | confirmed | `test/abilities_test.rb` |
 | AUTH-035 | security | disputed: [#23](https://github.com/gabrieletassoni/thecore_auth_commons/issues/23) | |
 | AUTH-036 | other | disputed: [#24](https://github.com/gabrieletassoni/thecore_auth_commons/issues/24) | |
 | AUTH-037 | data integrity | disputed: [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25) | |
@@ -111,13 +111,13 @@ roles were assigned: `can manage user` (lower id) then `cannot destroy user` (hi
 `can manage role` (higher id) gives `can?(:update, Role)`. A change to the rows applies from the
 next `Ability.new` (every request), with no restart.
 
-**AUTH-034 Target names.** *Today*: Given a permission whose `Target.name` is N, when it is applied, then the
-subject is `N.classify.constantize`, or the Symbol `N` when that raises: `user`, `users` and `User`
-→ `User`; `role_user` → `RoleUser`; `thecore_settings/setting` → `ThecoreSettings::Setting`;
-`all` → `:all`; `dashboard` → `:dashboard`; `nonexistent_thing` → `:nonexistent_thing`. A name
-that is a non-model Ruby constant applies to that constant: `file` → `File` (`can?(:read, :file)`
-false).
-*Intended* (maintainer, 2026-12-12, [#22](https://github.com/gabrieletassoni/thecore_auth_commons/issues/22)): a name resolves to a constant only when it is an `ActiveRecord::Base` subclass, else the Symbol (`file` → `:file`).
+**AUTH-034 Target names.** Given a permission whose `Target.name` is N, when it is applied, then
+the subject is the model `N.classify` names, or the Symbol `N` when that is not an
+`ActiveRecord::Base` subclass: `user`, `users` and `User` → `User`; `role_user` → `RoleUser`;
+`thecore_settings/setting` → `ThecoreSettings::Setting`; `all` → `:all`; `dashboard` →
+`:dashboard`; `nonexistent_thing` → `:nonexistent_thing`; `file` → `:file`. Fixed in 3.16.0
+([#22](https://github.com/gabrieletassoni/thecore_auth_commons/issues/22)): before it, a name that
+was any other Ruby constant applied to it (`file` → `File`).
 
 **AUTH-035 Predicate and Action names.** *Today*: Given a permission, when it is applied, then
 `Predicate.name` is called as a method of the `Ability` with the Action name as a Symbol and the
@@ -767,7 +767,7 @@ standard adoption (thecore_auth_commons#12, 2026-12-06) per thecore ADR 0014.
 | `app/models/concerns/rails_admin/ldap_server.rb:7` `respond_to?(:rails_admin)` | LDAP servers | A | moves to thecore_ui_rails_admin (navigation label and icon, write-only `admin_password` as a `:password` field), released as a pair: not done in its Phase A (#23), now #45 here + thecore_ui_rails_admin#41 (2026-12-12) |
 | `app/models/ldap_server.rb:38` `defined?(super)` in `ransackable_attributes` (Ransack, brought by model_driven_api) | LDAP servers | A (proposed) | the "`admin_password` is not ransackable" half belongs where Ransack is loaded: model_driven_api's Phase A (model_driven_api#9) decides between moving it there and a kind B hook; until then the guard stays (security behaviour, not deleted) |
 | `config/initializers/after_initialize.rb:7` `Ability` (unguarded: the host must define it) | Authorization | C | host contract: the host's `Ability` class, into which `ThecoreAuthCommonsCanCanCanConcern` is included; the Dummy app's `test/dummy/app/models/ability.rb` |
-| `config/initializers/concern_cancancan.rb:26` `permission.target.name.classify.constantize rescue permission.target.name.to_sym` | Authorization | C | host contract: `Target` rows name the host's models (seeded from `ApplicationRecord.subclasses`), else the rule applies to the symbol; present and absent cases to test from the Authorization seam |
+| `config/initializers/concern_cancancan.rb` `thecore_permission_subject`: `name.classify.safe_constantize`, kept only when an `ActiveRecord::Base` subclass | Authorization | C | host contract: `Target` rows name the host's models (seeded from `ApplicationRecord.subclasses`), else the rule applies to the symbol; both cases in AUTH-034 (`test/abilities_test.rb`) |
 | `lib/thecore_auth_commons.rb:44-45, 140-143` `respond_to?(:name=)`, `:surname=`, `:name`, `:surname`, `:phone`, `:code` on `User` | OAuth sign-in, LDAP user import | C | host contract: the host's migrations add `users.name`, `surname`, `phone`, `code` (MyApp: the myapp ATOM); this gem's migrations don't |
 | `db/seeds.rb:11` `ApplicationRecord.subclasses` (unguarded: the host must define it) | Seeds and first admin | C | host contract: `Target` rows name the host's models; the Dummy app's `test/dummy/app/models/application_record.rb` |
 | `sprockets-rails` only in the Gemfile | (thecore_background_jobs' jobs monitor) | C | host contract: the host's asset pipeline, which Mission Control - Jobs configures when the Dummy app boots |

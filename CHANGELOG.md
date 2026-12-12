@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- A permission's target names a model or is a Symbol, never another Ruby constant: a Target `file` now grants on `:file`, not on Ruby's `File` (#22, AUTH-034).
+
 ## [3.15.0] - 2026-12-12
 
 ### Added

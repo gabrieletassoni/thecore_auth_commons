@@ -17,8 +17,9 @@ CanCan "last wins" applies **only when `cannot` is involved**. Two `can` rules o
 3. **Database permissions** — every `Permission` linked to `user` via `roles → permission_roles → permissions`, ordered by `permission.id` (not by role assignment date or order), translated literally into:
 
 ```ruby
-self.send(predicate.name.to_sym, action.name.to_sym,
-          target.name.classify.constantize rescue target.name.to_sym)
+send(predicate.name.to_sym, action.name.to_sym, thecore_permission_subject(target.name))
+# thecore_permission_subject: the model target.name.classify names, else target.name.to_sym
+# (`all`, `dashboard`): never another Ruby constant (`file` is :file, not File; AUTH-034, #22)
 ```
 
 4. **`FinalAbilities::*`**: every class defined in the `FinalAbilities` module (empty in this gem, `config/initializers/final_abilities.rb`), in name order. A gem puts there the rules no role permission may lift (thecore ADR 0014 kind B; AUTH-029, thecore_ui_rails_admin#36): thecore_ui_rails_admin's `cannot`s on Settings and `Action`. Rules a role should be able to override stay in `Abilities::*`.
