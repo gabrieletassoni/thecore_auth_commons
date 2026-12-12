@@ -163,22 +163,43 @@ module ThecoreAuthCommons
     user.phone = entry[server.phone]&.first if user.respond_to?(:phone) && server.phone.present?
     user.code = entry[server.code]&.first if user.respond_to?(:code) && server.code.present?
 
-    # Recupera dalla entry i gruppi di cui fa parte l'utente e crea i relativi record in Role assegnandoli all'utente corrente
-    is_admin = false
-    entry[:memberOf].each do |group|
-      group_name = group.split(",").first.split("=").last
-      # Se il gruppo è un admin, assegna il ruolo admin
-      is_admin = true if ["Administrators", "Domain Admins", "Schema Admins", "Enterprise Admins", "admins", "administrators"].include?(group_name)
-
-      # Role names are unique in any letter case: Planner links the existing planner (AUTH-055)
-      role = Role.where("lower(name) = ?", group_name.downcase).order(:id).first || Role.create!(name: group_name)
-      user.roles << role unless user.roles.include?(role)
+    groups = Array(entry[:memberOf]).map { |group| group.split(",").first.split("=").last }
+    sync_ldap_admin(user, groups.intersect?(LDAP_ADMIN_GROUPS))
+    unless user.save(validate: false)
+      Rails.logger.warn("LDAP: user #{user.id || "(new)"} not saved: #{user.errors.full_messages.join(", ")}")
     end
-
-    user.admin = is_admin if user.respond_to?(:admin) && !user.admin # Se l'utente è già admin non revocargli l'admin, altrimenti se è nuovo o non era admin assegnagli l'admin se è presente nei gruppi admin
-    # Se l'utente è nuovo o ha cambiato qualcosa, salvalo
-    puts "Cannot save user #{email} with errors: #{user.errors.full_messages.join(", ")}" unless user.save(:validate => false) # if user.new_record? || user.changed? || user.roles_changed?
+    sync_ldap_roles(user, groups, server) if user.persisted?
     user
+  end
+
+  # Membership of any of these makes an LDAP user admin (AUTH-054).
+  LDAP_ADMIN_GROUPS = ["Administrators", "Domain Admins", "Schema Admins", "Enterprise Admins", "admins", "administrators"].freeze
+
+  # Admin follows the admin groups, but only an admin flag LDAP gave (admin_granted_by_ldap) is ever
+  # taken back, and never from the last admin (AUTH-096, #34).
+  def self.sync_ldap_admin(user, in_admin_group)
+    if in_admin_group
+      user.admin_granted_by_ldap = true unless user.admin?
+      user.admin = true
+    elsif user.admin? && user.admin_granted_by_ldap?
+      if User.where(admin: true).where.not(id: user.id).exists?
+        user.admin = false
+        user.admin_granted_by_ldap = false
+      else
+        Rails.logger.warn("LDAP: user #{user.id} keeps admin: it is the last admin")
+      end
+    end
+  end
+
+  # Each group is a role (found in any letter case, AUTH-055, else created) linked to the user; the
+  # links this server made (role_users.ldap_server_id) for groups the user left go; links made by
+  # hand, or before LDAP managed them, are never touched (AUTH-095, #34).
+  def self.sync_ldap_roles(user, groups, server)
+    roles = groups.map { |name| Role.where("lower(name) = ?", name.downcase).order(:id).first || Role.create!(name: name) }.uniq
+    linked = user.role_users.pluck(:role_id)
+    (roles.map(&:id) - linked).each { |role_id| RoleUser.create!(user: user, role_id: role_id, ldap_server_id: server.id) }
+    user.role_users.where(ldap_server_id: server.id).where.not(role_id: roles.map(&:id)).destroy_all
+    user.roles.reset
   end
 
   def self.generate_secure_password(length = 20)

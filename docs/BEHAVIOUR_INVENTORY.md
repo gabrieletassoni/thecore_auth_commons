@@ -231,7 +231,7 @@ Callers outside this gem:
 | AUTH-051 | security | confirmed | |
 | AUTH-052 | data integrity | confirmed | `test/sign_in_test.rb`, `test/merge_case_duplicate_users_test.rb` |
 | AUTH-053 | host contract | confirmed | |
-| AUTH-054 | security | disputed: [#34](https://github.com/gabrieletassoni/thecore_auth_commons/issues/34) | |
+| AUTH-054 | security | confirmed | `test/align_user_test.rb` |
 | AUTH-055 | external integrations | confirmed | `test/align_user_test.rb` |
 | AUTH-056 | data integrity | confirmed | `test/align_user_test.rb` |
 | AUTH-057 | security | confirmed | `test/user_password_confirmation_test.rb` |
@@ -239,6 +239,8 @@ Callers outside this gem:
 | AUTH-059 | security | confirmed | |
 | AUTH-060 | host contract | confirmed | |
 | AUTH-061 | security | confirmed | `test/sign_in_test.rb` |
+| AUTH-095 | security | confirmed | `test/align_user_test.rb` |
+| AUTH-096 | security | confirmed | `test/align_user_test.rb` |
 
 **AUTH-046 Local sign-in.** Given a user `mario@example.com` with password `Local-Pass-123!`, when
 `POST /users/sign_in` with that email (also as ` MARIO@Example.com `, with the host's Devise keys) and
@@ -289,12 +291,12 @@ name LDAP attributes, when `align_user`, then the host's `User#name`, `surname`,
 (only if the host has them) get the attribute's first value; an attribute missing from the entry
 writes `nil` over the stored value; a blank server field leaves the column alone. (Read, not probed.)
 
-**AUTH-054 LDAP groups.** *Today*: When `align_user`, then for each `memberOf` value the first RDN's value
-(`CN=Supervisor,OU=G,DC=x` → `Supervisor`) becomes a `Role` (`find_or_create_by(name:)`) linked to
-the user once; a group named `Administrators`, `Domain Admins`, `Schema Admins`,
-`Enterprise Admins`, `admins` or `administrators` makes the user admin. Nothing is ever taken away:
-a user who leaves every group keeps admin and every role.
-*Intended* (maintainer, 2026-12-12, [#34](https://github.com/gabrieletassoni/thecore_auth_commons/issues/34)): full sync: the roles LDAP linked follow the groups (removed when the user leaves the group), hand-assigned roles are never touched, admin follows the admin groups within the last-admin rules; the entries for the marker are written with the maintainer before `/tdd`.
+**AUTH-054 LDAP groups.** When `align_user`, then for each `memberOf` value the first RDN's value
+(`CN=Supervisor,OU=G,DC=x` → `Supervisor`) is a role, found in any letter case or created, and the
+roles and admin flag follow the groups as AUTH-095 and AUTH-096 say; a group named `Administrators`,
+`Domain Admins`, `Schema Admins`, `Enterprise Admins`, `admins` or `administrators` makes the user
+admin. Fixed in 3.16.0 ([#34](https://github.com/gabrieletassoni/thecore_auth_commons/issues/34)):
+before it nothing was ever taken away (a user who left every group kept admin and every role).
 
 **AUTH-055 Group name differing in case from a role.** Given a Role `planner`, when an entry has
 group `CN=Planner,…`, then `align_user` links the existing `planner` (matched in any letter case) and
@@ -334,6 +336,20 @@ password, `nil` otherwise (model_driven_api's API login).
 password nor the email; `LdapServer#inspect` shows `admin_password` as `[FILTERED]`. Fixed in 3.16.0
 ([#37](https://github.com/gabrieletassoni/thecore_auth_commons/issues/37)): before it the debug log
 printed `server.inspect` with `admin_password` in clear, and the email of every attempt.
+
+**AUTH-095 LDAP role links.** When `align_user` links a group's role that the user doesn't have, then
+the link records the server (`role_users.ldap_server_id`); when the user is no longer in that group,
+that server's link goes. A link made by hand, or one that existed before LDAP saw the group
+(`ldap_server_id` empty), is never removed. Removing the server turns its links into hand-made ones.
+New in 3.16.0 ([#34](https://github.com/gabrieletassoni/thecore_auth_commons/issues/34), maintainer's
+decisions 2026-12-12).
+
+**AUTH-096 LDAP admin.** When `align_user` sees an admin group and the user isn't admin, then the user
+becomes admin and `admin_granted_by_ldap` is set; when the user is in no admin group, an admin flag
+LDAP gave is taken back, unless the user is the last admin (kept, warning `LDAP: user <id> keeps
+admin: it is the last admin`); an admin made by hand (or the first admin) is never taken back. New in
+3.16.0 ([#34](https://github.com/gabrieletassoni/thecore_auth_commons/issues/34), maintainer's
+decisions 2026-12-12).
 
 ## OAuth sign-in
 
@@ -476,7 +492,7 @@ contacting the server; a bind that works → success; a refused bind → failure
 reason; an unresolvable or refusing host → failure with the error's message; it never raises.
 
 **AUTH-077 Removal.** When an `LdapServer` is destroyed, then every user with `auth_source`
-`"ldap <its id>"` becomes `"local"` (record and roles kept; signing in again needs a local password
+`"ldap <its id>"` becomes `"local"` (record and roles kept, its LDAP links turned hand-made, AUTH-095; signing in again needs a local password
 set by hand); users of other servers are untouched.
 
 **AUTH-078 Transport.** *Today*: When any LDAP caller connects, then `use_ssl` true means LDAPS

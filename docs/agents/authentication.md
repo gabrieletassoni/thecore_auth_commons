@@ -16,7 +16,10 @@
 
 ## LDAP group → role mapping
 
-`align_user` reads `entry[:memberOf]`, extracts the CN (`group.split(",").first.split("=").last`), and calls `Role.find_or_create_by(name: group_name)`. Groups named `Administrators`, `Domain Admins`, `Schema Admins`, `Enterprise Admins`, `admins`, `administrators` also set `user.admin = true` (only promotes, never demotes an existing admin).
+`align_user` reads `entry[:memberOf]` and takes each group's CN (`group.split(",").first.split("=").last`) as a role, found in any letter case or created (AUTH-055). Since 3.16.0 (#34) roles and admin follow the groups (AUTH-095, AUTH-096):
+
+- a link LDAP makes records the server in `role_users.ldap_server_id`; when the user leaves the group, that server's link goes. Links made by hand, or existing before LDAP saw the group (`NULL`), are never removed; removing the server sets its links to `NULL` (FK `on_delete: :nullify`);
+- groups `Administrators`, `Domain Admins`, `Schema Admins`, `Enterprise Admins`, `admins`, `administrators` make the user admin and set `users.admin_granted_by_ldap`; outside them only an LDAP-given admin is revoked, never a hand-made one, never the last admin (warning logged).
 
 ## OAuth2
 
