@@ -71,20 +71,20 @@ Callers outside this gem:
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-030 | security | confirmed | |
-| AUTH-031 | security | confirmed | |
-| AUTH-032 | security | confirmed | |
-| AUTH-033 | security | confirmed | |
+| AUTH-030 | security | confirmed | `test/abilities_test.rb` |
+| AUTH-031 | security | confirmed | `test/abilities_test.rb` |
+| AUTH-032 | security | confirmed | `test/abilities_test.rb` |
+| AUTH-033 | security | confirmed | `test/abilities_test.rb` |
 | AUTH-034 | host contract | disputed: [#22](https://github.com/gabrieletassoni/thecore_auth_commons/issues/22) | |
 | AUTH-035 | security | disputed: [#23](https://github.com/gabrieletassoni/thecore_auth_commons/issues/23) | |
 | AUTH-036 | other | disputed: [#24](https://github.com/gabrieletassoni/thecore_auth_commons/issues/24) | |
 | AUTH-037 | data integrity | disputed: [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25) | |
-| AUTH-038 | data integrity | confirmed | |
+| AUTH-038 | data integrity | confirmed | `test/role_test.rb` |
 | AUTH-039 | data integrity | disputed: [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25) | |
 | AUTH-040 | data integrity | disputed: [#26](https://github.com/gabrieletassoni/thecore_auth_commons/issues/26) | |
 | AUTH-041 | other | confirmed | |
 | AUTH-042 | other | disputed: [#27](https://github.com/gabrieletassoni/thecore_auth_commons/issues/27) | |
-| AUTH-043 | security | confirmed | |
+| AUTH-043 | security | confirmed | `test/user_admin_test.rb` |
 | AUTH-044 | security | disputed: [#28](https://github.com/gabrieletassoni/thecore_auth_commons/issues/28) | |
 | AUTH-045 | security | disputed: [#29](https://github.com/gabrieletassoni/thecore_auth_commons/issues/29) | |
 
