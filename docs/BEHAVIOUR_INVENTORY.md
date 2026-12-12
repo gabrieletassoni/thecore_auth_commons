@@ -229,7 +229,7 @@ Callers outside this gem:
 | AUTH-049 | external integrations | confirmed | |
 | AUTH-050 | external integrations | confirmed | `test/sign_in_test.rb` |
 | AUTH-051 | security | confirmed | |
-| AUTH-052 | data integrity | disputed: [#33](https://github.com/gabrieletassoni/thecore_auth_commons/issues/33) | |
+| AUTH-052 | data integrity | confirmed | `test/sign_in_test.rb`, `test/merge_case_duplicate_users_test.rb` |
 | AUTH-053 | host contract | confirmed | |
 | AUTH-054 | security | disputed: [#34](https://github.com/gabrieletassoni/thecore_auth_commons/issues/34) | |
 | AUTH-055 | external integrations | disputed: [#35](https://github.com/gabrieletassoni/thecore_auth_commons/issues/35) | |
@@ -270,15 +270,19 @@ answer is `401`. Fixed in 3.16.0
 later server tried.
 
 **AUTH-051 LDAP user record.** When LDAP authenticates an email, then `align_user` finds the user by
-the email exactly as typed, or builds one with a `generate_secure_password` password; sets
+the email stripped and downcased, in any letter case (AUTH-052), or builds one with a `generate_secure_password` password; sets
 `auth_source` to `"ldap <server id>"` (also on an existing local user, whose local password keeps
 working); saves with `validate: false`, and a save returning false is only printed
 (`Cannot save user …`) while the unsaved user is returned.
 
-**AUTH-052 LDAP email case.** *Today*: Given `luigi@example.com` exists, when LDAP authenticates
-`Luigi@Example.com`, then a second user `Luigi@Example.com` is created (the case-insensitive
-uniqueness is a validation, skipped) and signed in.
-*Intended* (maintainer, 2026-12-12, [#33](https://github.com/gabrieletassoni/thecore_auth_commons/issues/33)): the email is stripped and downcased before LDAP and in `align_user`, the user found case-insensitively; never a second user.
+**AUTH-052 LDAP email case.** Given `mario@example.com` exists, when LDAP authenticates
+` Mario@Example.COM `, then the email is stripped and downcased before LDAP and `align_user`, the
+existing user is found and signed in, and no second user is created (sign-in and import alike). The
+migration `MergeCaseDuplicateUsers` merges users already stored twice: the oldest stays and gets the
+copy's admin flag, roles and every row whose foreign key references the copy, then the copy is
+deleted; a copy whose rows a unique index won't move stays, reported, and the migration doesn't fail.
+Fixed in 3.16.0 ([#33](https://github.com/gabrieletassoni/thecore_auth_commons/issues/33)): before
+it, `Luigi@Example.com` created a second user next to `luigi@example.com`.
 
 **AUTH-053 LDAP field mapping.** Given a server whose `name`, `surname`, `phone`, `code` columns
 name LDAP attributes, when `align_user`, then the host's `User#name`, `surname`, `phone`, `code`

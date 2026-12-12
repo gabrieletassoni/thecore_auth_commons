@@ -72,6 +72,16 @@ class SignInTest < ActionDispatch::IntegrationTest
     assert_not_includes LdapServer.new(admin_password: 's3cret').inspect, 's3cret'
   end
 
+  test 'AUTH-052 an LDAP sign-in in another letter case finds the same user' do
+    ldap_server('ldap.good', priority: 1)
+    FakeDirectory.entries['mario@example.com'] = entry('mario@example.com')
+
+    sign_in(' Mario@Example.COM ', LDAP_PASSWORD)
+
+    assert_redirected_to '/'
+    assert_equal ['mario@example.com'], User.where('lower(email) = ?', 'mario@example.com').pluck(:email)
+  end
+
   private
 
   def sign_in(email, password)

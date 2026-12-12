@@ -5,7 +5,8 @@ module Ldap
   class Authenticator
     def initialize(email:, password:)
       @password = password
-      @email = email
+      # One user per email in any letter case (AUTH-052)
+      @email = email.to_s.strip.downcase
     end
 
     def auth_on_single_server(server)
