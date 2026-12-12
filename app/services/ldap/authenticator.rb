@@ -62,6 +62,10 @@ module Ldap
         else
           Rails.logger.info("Authentication: LDAP authentication failed for #{email} on server #{server.host}")
         end
+      rescue Net::LDAP::Error, SystemCallError => e
+        # A server that can't be reached is skipped: the next one may answer (AUTH-050).
+        Rails.logger.warn("LDAP server #{server.id} (#{server.host}:#{server.port}) unreachable: " \
+                          "#{e.class}: #{e.message}")
       end
 
       nil

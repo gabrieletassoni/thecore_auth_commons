@@ -227,7 +227,7 @@ Callers outside this gem:
 | AUTH-047 | security | confirmed | existing, not id-named: `test/locked_user_web_login_test.rb` |
 | AUTH-048 | other | confirmed | `test/sign_in_test.rb` |
 | AUTH-049 | external integrations | confirmed | |
-| AUTH-050 | external integrations | disputed: [#32](https://github.com/gabrieletassoni/thecore_auth_commons/issues/32) | |
+| AUTH-050 | external integrations | confirmed | `test/sign_in_test.rb` |
 | AUTH-051 | security | confirmed | |
 | AUTH-052 | data integrity | disputed: [#33](https://github.com/gabrieletassoni/thecore_auth_commons/issues/33) | |
 | AUTH-053 | host contract | confirmed | |
@@ -261,11 +261,13 @@ next server); search `base_dn` for `auth_field` equal to the email as typed (esc
 `Net::LDAP::Filter.eq`); bind as each found entry's DN with the password; the first entry that binds
 wins and the user from `align_user` is signed in (`302`). A blank password never reaches LDAP.
 
-**AUTH-050 Unreachable LDAP server.** *Today*: Given an `LdapServer` that cannot be reached (127.0.0.1:1),
-when any sign-in fails locally (wrong password, unknown email), then `500`
-(`Errno::ECONNREFUSED`, not rescued) and no later server is tried; a right local password still
-signs in (LDAP is not reached).
-*Intended* (maintainer, 2026-12-12, [#32](https://github.com/gabrieletassoni/thecore_auth_commons/issues/32)): `Net::LDAP::Error` and `SystemCallError` rescued per server, logged (id, host, port, reason), next server tried; `401` when none authenticates.
+**AUTH-050 Unreachable LDAP server.** Given an `LdapServer` that cannot be reached (127.0.0.1:1),
+when a sign-in fails locally and reaches LDAP, then the server is skipped with a warning
+(`LDAP server <id> (127.0.0.1:1) unreachable: Errno::ECONNREFUSED: …`; `Net::LDAP::Error` and
+`SystemCallError`), the next server is tried (it may sign the user in), and with no other server the
+answer is `401`. Fixed in 3.16.0
+([#32](https://github.com/gabrieletassoni/thecore_auth_commons/issues/32)): before it, `500` and no
+later server tried.
 
 **AUTH-051 LDAP user record.** When LDAP authenticates an email, then `align_user` finds the user by
 the email exactly as typed, or builds one with a `generate_secure_password` password; sets
