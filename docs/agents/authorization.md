@@ -22,7 +22,7 @@ send(predicate.name.to_sym, action.name.to_sym, thecore_permission_subject(targe
 # (`all`, `dashboard`): never another Ruby constant (`file` is :file, not File; AUTH-034, #22)
 ```
 
-4. **`FinalAbilities::*`**: every class defined in the `FinalAbilities` module, in name order. This gem defines `FinalAbilities::ThecoreAuthCommons` (`config/initializers/final_abilities.rb`: nobody creates or destroys an `Action`, AUTH-040, #26). A gem puts there the rules no role permission may lift (thecore ADR 0014 kind B; AUTH-029, thecore_ui_rails_admin#36): thecore_ui_rails_admin's `cannot`s on Settings and `Action`. Rules a role should be able to override stay in `Abilities::*`.
+4. **`FinalAbilities::*`**: every class defined in the `FinalAbilities` module, in name order. This gem defines `FinalAbilities::ThecoreAuthCommons` (`config/initializers/final_abilities.rb`: nobody creates or destroys an `Action`, AUTH-040, #26; log tables, every model whose class name ends in `Log`, only for admins, AUTH-097, #56). A gem puts there the rules no role permission may lift (thecore ADR 0014 kind B; AUTH-029, thecore_ui_rails_admin#36): thecore_ui_rails_admin's `cannot`s on Settings and `Action`. Rules a role should be able to override stay in `Abilities::*`.
 
 "Final" means final among these four layers: a rule the host's own `Ability` adds after the concern's `initialize` (e.g. in a subclass or a method it calls later) still comes after them.
 

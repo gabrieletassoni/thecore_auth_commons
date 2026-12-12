@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_auth_commons
 
-- **ATOM**: thecore_auth_commons, release line 3 (3.16.2)
+- **ATOM**: thecore_auth_commons, release line 3 (3.17.0)
 - **Last full audit**: 2026-12-12 (3.15.0)
 - **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53) · [Routes before Warden](#routes-before-warden) (confirmed) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
@@ -87,6 +87,7 @@ Callers outside this gem:
 | AUTH-043 | security | confirmed | `test/user_admin_test.rb` |
 | AUTH-044 | security | confirmed | `test/user_admin_test.rb` |
 | AUTH-045 | security | confirmed | `test/user_admin_test.rb` |
+| AUTH-097 | security | confirmed | `test/log_tables_test.rb` |
 
 **AUTH-030 Admin base rules.** Given a user with `admin: true` and no role, when `Ability.new(user)`,
 then `can?(:manage, :all)`, `cannot?(:create, Action)`, `can?(:update, action)` for an existing
@@ -198,6 +199,14 @@ is refused (`false`, base error `at least one user must be an administrator`) be
 goes (its roles stay); another admin, when there are two, can be destroyed. Fixed in 3.16.0
 ([#29](https://github.com/gabrieletassoni/thecore_auth_commons/issues/29)): before it the model let
 the only admin go (0 admins left).
+
+**AUTH-097 Log tables are for admins.** Given a model whose class name ends in `Log` (`ImportLog`,
+`IntegrationLog`, `SystemLog`, …; `Catalog` is not one), when an `Ability` is built for a non-admin
+user or for no user, then it cannot manage that model (no read, no write), whatever a role grants,
+`can manage all` included (`FinalAbilities::ThecoreAuthCommons`); an admin manages it. So log tables
+show in RailsAdmin and answer through the API only to admins. New in 3.17.0
+([#56](https://github.com/gabrieletassoni/thecore_auth_commons/issues/56), maintainer's decision
+2026-12-12).
 
 ## Local and LDAP sign-in
 

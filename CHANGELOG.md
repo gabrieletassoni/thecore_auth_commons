@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.17.0] - 2026-12-12
+
+### Changed
+- **Log tables are for admins only** (#56, AUTH-097): every model whose class name ends in `Log` (ImportLog, IntegrationLog, SystemLog, …) can be read or managed only by admins, in RailsAdmin and through the API, whatever a role grants (`FinalAbilities::ThecoreAuthCommons`). No frontend reads them through the API (checked 2026-12-12).
+
 ## [3.16.2] - 2026-12-12
 
 ### Fixed
