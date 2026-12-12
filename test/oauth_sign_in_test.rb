@@ -26,7 +26,39 @@ class OauthSignInTest < ActionDispatch::IntegrationTest
     assert_no_match(/not-an-email|Secret|Person/, log)
   end
 
+  test 'AUTH-071 without OAUTH_ALLOWED_DOMAINS nobody is created, existing users sign in' do
+    with_allowed_domains(nil) do
+      callback('stranger@gmail.com')
+      assert_redirected_to new_user_session_path
+      assert_not User.exists?(email: 'stranger@gmail.com')
+
+      User.create!(email: 'known@gmail.com', password: PASSWORD, password_confirmation: PASSWORD)
+      callback('Known@Gmail.com')
+      assert_redirected_to '/'
+    end
+  end
+
+  test 'AUTH-071 OAUTH_ALLOWED_DOMAINS lets those domains create a user, in any letter case' do
+    with_allowed_domains(' Company.com , partner.it') do
+      callback('new@company.COM')
+      assert_redirected_to '/'
+      assert User.exists?(email: 'new@company.com')
+
+      callback('stranger@gmail.com')
+      assert_redirected_to new_user_session_path
+      assert_not User.exists?(email: 'stranger@gmail.com')
+    end
+  end
+
   private
+
+  def with_allowed_domains(value)
+    original = ENV.fetch('OAUTH_ALLOWED_DOMAINS', nil)
+    value.nil? ? ENV.delete('OAUTH_ALLOWED_DOMAINS') : ENV['OAUTH_ALLOWED_DOMAINS'] = value
+    yield
+  ensure
+    original.nil? ? ENV.delete('OAUTH_ALLOWED_DOMAINS') : ENV['OAUTH_ALLOWED_DOMAINS'] = original
+  end
 
   def callback(email, name: 'Work', surname: 'Er', uid: '123')
     auth = OmniAuth::AuthHash.new(provider: 'google_oauth2', uid: uid,
