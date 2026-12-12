@@ -9,8 +9,6 @@ class LockedUserWebLoginTest < ActionDispatch::IntegrationTest
   PASSWORD = "Local-Pass-123!".freeze
 
   setup do
-    # The last unlocked user can't be locked (User validation): keep another one around.
-    User.create!(email: "other@example.com", password: PASSWORD, password_confirmation: PASSWORD)
     @user = User.create!(email: "worker@example.com", password: PASSWORD, password_confirmation: PASSWORD)
     # Devise's lockable key, which hosts and devise-i18n translate as "Your account is locked.":
     # the refusal must never read it.
