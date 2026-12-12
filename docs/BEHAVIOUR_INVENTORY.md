@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -468,6 +468,65 @@ listed under the Settings label with the `fa fa-passport` icon and `admin_passwo
 `respond_to?(:rails_admin)` is kind A (Optional integrations): the move to thecore_ui_rails_admin
 planned for its Phase A has not happened.
 *Intended* (maintainer, 2026-12-12, [#45](https://github.com/gabrieletassoni/thecore_auth_commons/issues/45), pair of [thecore_ui_rails_admin#41](https://github.com/gabrieletassoni/thecore_ui_rails_admin/issues/41)): the configuration moves to thecore_ui_rails_admin; this entry is deleted with the code (id not reused).
+
+## LDAP user import
+
+Bulk creation and update of users from every LDAP server. `ThecoreAuthCommons.import_ldap_users_task`
+(`lib/thecore_auth_commons.rb`), run by the rake task `ldap:sync_users` (`lib/tasks/ldap.rake`)
+and by `BackgroundLdapImportJob` (`app/jobs/background_ldap_import_job.rb`); each entry goes
+through `align_user`, whose behaviour is in [Local and LDAP sign-in](#local-and-ldap-sign-in)
+(AUTH-051..056: the fixes there, #33 #34 #35 #36, apply to the import too). Probed in the Dummy app
+on PostgreSQL (2026-12-12) with `Net::LDAP#bind`/`#search` stubbed and a real unreachable server.
+
+Callers outside this gem: none. No release/3 host or ATOM enqueues `BackgroundLdapImportJob`,
+schedules it (no `cron_for_*` setting, no recurring task) or calls the task; thecore_ui_rails_admin's
+unregistered `import_users_from_ldap` action was deleted (its #35). The import runs only when
+someone types `rails ldap:sync_users` (or enqueues the job by hand).
+
+| id | risk | status | test |
+| --- | --- | --- | --- |
+| AUTH-081 | host contract | proposed | existing, not id-named: `test/background_ldap_import_job_queue_test.rb` |
+| AUTH-082 | external integrations | proposed | |
+| AUTH-083 | external integrations | proposed | |
+| AUTH-084 | security | proposed | |
+| AUTH-085 | security | proposed | |
+| AUTH-086 | external integrations | proposed | |
+
+**AUTH-081 Entry points.** When `rails ldap:sync_users` runs or `BackgroundLdapImportJob` performs,
+then `import_ldap_users_task` runs; the job goes on `ThecoreBackgroundJobs.queue_name(:default)`
+(`<COMPOSE_PROJECT_NAME>_default`, `notset_default` when unset). Nothing enqueues or schedules it.
+
+**AUTH-082 Import.** When the import runs, then for each server by priority: bind as admin (refused:
+prints `❌ Connessione fallita a <host>` and goes on); search `base_dn` with `(<auth_field>=*)`
+(`(mail=*)`); for each entry, the email is the first value of `auth_field` (an entry without it is
+skipped) and goes to `align_user` as LDAP gives it. It prints, in Italian, a start line, one line per
+server (`Contatto server LDAP: h (priorità: 1)`), `Importando utente: <email>` per entry and
+`== Completato. Utenti importati: N ==`, where N counts every entry handed to `align_user`, saved
+or not (4 entries, one without `mail` → 3). Consequences of `align_user` today: `Luigi@Example.com`
+creates a second user next to `luigi@example.com`, a blank first value creates a user with email `""`.
+
+**AUTH-083 Unreachable server.** Given a server that cannot be reached, when the import reaches it,
+then `Errno::ECONNREFUSED` stops the whole import (servers after it are not imported) and the job
+fails.
+
+**AUTH-084 Users who left LDAP.** Given a user imported earlier who is no longer in the directory
+(removed or disabled), when the import runs, then the user is untouched: still unlocked, same
+roles, same admin flag. (A disabled directory account can't sign in through LDAP, which refuses its
+bind, but a local password set by hand still works.)
+
+**AUTH-085 Output.** When the import runs, then every imported email is printed to standard output
+(the worker's log when run as the job).
+
+**AUTH-086 Large directories.** When the directory holds more entries than the server's size limit
+(Active Directory: 1000 by default), then the single unpaged search returns only the first ones and
+the import reports success. (Read, not probed.)
+
+**Open questions**
+1. AUTH-081 nothing runs the import. (a) keep: manual only (`rails ldap:sync_users`); (b) a `cron_for_ldap_import` setting (default off) schedules the job, like the other schedules; (c) a RailsAdmin action on LdapServer to run it now.
+2. AUTH-083 an unreachable server stops the import. (a) bug: as #32, rescue per server, print the reason, go on with the next, and the job ends in failure only if every server failed; (b) keep.
+3. AUTH-084 users who leave LDAP keep their access. (a) lock them (`locked: true`) when the directory no longer has them, only for users of that server and only after a search that completed without errors; (b) keep (handled by hand); (c) also for disabled AD accounts (`userAccountControl` bit 2).
+4. AUTH-085 emails printed. (a) as #37: print only counts and server id/host; (b) keep (it is an admin's manual task).
+5. AUTH-086 directories over the size limit. (a) bug: paged search (`paged_searches_supported`), and a truncated result is a failure, not a success; (b) keep.
 
 ## Final abilities
 
