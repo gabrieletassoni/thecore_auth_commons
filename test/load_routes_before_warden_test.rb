@@ -17,7 +17,7 @@ class LoadRoutesBeforeWardenTest < ActiveSupport::TestCase
     end
   end
 
-  test "it loads the routes before the next middleware sees the request" do
+  test "AUTH-094 it loads the routes before the next middleware sees the request" do
     calls = []
     downstream = ->(_env) { calls << :warden and [200, {}, ["ok"]] }
 
@@ -27,7 +27,7 @@ class LoadRoutesBeforeWardenTest < ActiveSupport::TestCase
     assert_equal [200, {}, ["ok"]], response
   end
 
-  test "it sits right before Devise's Warden::Manager" do
+  test "AUTH-093 it sits right before Devise's Warden::Manager" do
     names = Rails.application.middleware.map(&:name)
 
     assert_equal "ThecoreAuthCommons::LoadRoutesBeforeWarden", names[names.index("Warden::Manager") - 1]

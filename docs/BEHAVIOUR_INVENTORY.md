@@ -680,8 +680,8 @@ Callers outside this gem: none (the engine inserts it); every host relies on it 
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-093 | host contract | confirmed | existing, not id-named: `test/load_routes_before_warden_test.rb` |
-| AUTH-094 | security | confirmed | existing, not id-named: `test/load_routes_before_warden_test.rb` |
+| AUTH-093 | host contract | confirmed | `test/load_routes_before_warden_test.rb` |
+| AUTH-094 | security | confirmed | `test/load_routes_before_warden_test.rb` |
 
 **AUTH-093 Position.** When the app boots, then the middleware sits immediately before
 `Warden::Manager` in the stack.
