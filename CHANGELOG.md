@@ -9,6 +9,7 @@
 - **LDAP groups now drive roles and admin both ways** (#34, AUTH-054, AUTH-095, AUTH-096): a role link LDAP makes is marked with its server (`role_users.ldap_server_id`) and removed when the user leaves the group; admin given by an admin group (`users.admin_granted_by_ldap`) is taken back outside them, never from the last admin. Links and admin flags that existed before, or set by hand, are never touched. Migration `AddLdapMarkers`.
 
 ### Fixed
+- **Security**: `LdapServer#admin_password` is encrypted at rest (#46, AUTH-079), with the host's Active Record encryption keys or, when it has none (every Labs host), a key derived from `SECRET_KEY_BASE`; existing clear passwords are still read and the migration `EncryptLdapServerAdminPasswords` encrypts them. If `SECRET_KEY_BASE` changes the password must be typed again: `test_connection` says so, sign-in and import skip the server.
 - `LdapServer` validates port (1..65535), priority (integer), auth field (required) and a unique host + base DN; servers are tried by priority, then id (#44, AUTH-072, AUTH-073). Every Labs server passes (2026-12-12).
 - A refused OAuth sign-in shows a translated generic message without the email, and the callback no longer logs the provider's personal data (#41, AUTH-067, AUTH-069).
 - `align_user` never saves a user with a blank email, and a blank email never reaches LDAP (#36, AUTH-056).

@@ -32,6 +32,16 @@ module ThecoreAuthCommons
   mattr_accessor :otp_request_limit, default: 3
   mattr_accessor :otp_request_window, default: 30.minutes
 
+  # How LdapServer#admin_password is encrypted (AUTH-079): with the host's Active Record encryption
+  # keys when it has them, else with a key derived from SECRET_KEY_BASE for this attribute only (no
+  # new configuration on any host). A changed SECRET_KEY_BASE makes the stored password unreadable.
+  def self.admin_password_encryption
+    return {} if ActiveRecord::Encryption.config.has_primary_key?
+
+    secret = Rails.application.key_generator.generate_key("thecore_auth_commons/ldap_server/admin_password", 32)
+    { key_provider: ActiveRecord::Encryption::KeyProvider.new(ActiveRecord::Encryption::Key.new(secret)) }
+  end
+
   def self.oauth_vars?
     entra_id_vars? || google_oauth2_vars?
   end
@@ -134,6 +144,10 @@ module ThecoreAuthCommons
     LdapServer.all.each do |server|
       puts "Contatto server LDAP: #{server.host} (priorità: #{server.priority})"
 
+      if server.admin_password_unreadable?
+        puts "#{server.log_name} skipped: its admin password can't be read (SECRET_KEY_BASE changed?)"
+        next
+      end
       ldap = server.ldap(username: server.admin_user, password: server.admin_password)
 
       unless ldap.bind

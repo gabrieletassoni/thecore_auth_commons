@@ -11,6 +11,7 @@ it:
   ldap_server:
     test_connection:
       no_admin_credentials: "Utente e password di amministrazione non configurati per questo server"
+      admin_password_unreadable: "La password dell'amministratore salvata non è leggibile (è cambiata SECRET_KEY_BASE?): inseriscila di nuovo"
   devise:
     failure:
       # A locked user is refused with the same words as a wrong password (User#inactive_message)
