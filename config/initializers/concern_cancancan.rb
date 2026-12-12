@@ -26,7 +26,14 @@ module ThecoreAuthCommonsCanCanCanConcern
     # E.g. can :manage, :all
     def thecore_apply_role_permissions(user)
       ::Permission.joins(roles: :users).where(users: { id: user.id }).order(:id).each do |permission|
-        send(permission.predicate.name.to_sym, permission.action.name.to_sym, thecore_permission_subject(permission.target.name))
+        predicate = permission.predicate.name
+        # Only can / cannot: any other name stored before Predicate validated it is skipped, never
+        # called on the Ability, so one bad row doesn't break every request of its role (AUTH-035).
+        unless ::Predicate::NAMES.include?(predicate)
+          Rails.logger.warn(%(Permission #{permission.id} skipped: predicate "#{predicate}" is not can or cannot (action "#{permission.action.name}", target "#{permission.target.name}")))
+          next
+        end
+        send(predicate.to_sym, permission.action.name.to_sym, thecore_permission_subject(permission.target.name))
       end
     end
 

@@ -76,7 +76,7 @@ Callers outside this gem:
 | AUTH-032 | security | confirmed | `test/abilities_test.rb` |
 | AUTH-033 | security | confirmed | `test/abilities_test.rb` |
 | AUTH-034 | host contract | confirmed | `test/abilities_test.rb` |
-| AUTH-035 | security | disputed: [#23](https://github.com/gabrieletassoni/thecore_auth_commons/issues/23) | |
+| AUTH-035 | security | confirmed | `test/abilities_test.rb` |
 | AUTH-036 | other | disputed: [#24](https://github.com/gabrieletassoni/thecore_auth_commons/issues/24) | |
 | AUTH-037 | data integrity | disputed: [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25) | |
 | AUTH-038 | data integrity | confirmed | `test/role_test.rb` |
@@ -119,13 +119,15 @@ the subject is the model `N.classify` names, or the Symbol `N` when that is not 
 ([#22](https://github.com/gabrieletassoni/thecore_auth_commons/issues/22)): before it, a name that
 was any other Ruby constant applied to it (`file` → `File`).
 
-**AUTH-035 Predicate and Action names.** *Today*: Given a permission, when it is applied, then
-`Predicate.name` is called as a method of the `Ability` with the Action name as a Symbol and the
-subject: `can` and `cannot` work; `foo` or `Can` make `Ability.new` raise
-`NoMethodError (undefined method 'foo' for an instance of Ability)` for every user holding that
-role, on every request that builds an Ability. The Action name is used as written: `Read` gives
-`can?(:Read, User)` true and `can?(:read, User)` false.
-*Intended* (maintainer, 2026-12-12, [#23](https://github.com/gabrieletassoni/thecore_auth_commons/issues/23)): `Predicate` validates `can` / `cannot`, `Action` validates a lowercase name, and the concern skips and logs a permission with any other predicate, so no request breaks.
+**AUTH-035 Predicate and Action names.** When a `Predicate` is saved, then its name must be `can` or
+`cannot`; when an `Action` is saved, its name must be present and have no uppercase letter
+(`bulk_delete` yes, `Read` no). Given a stored permission whose predicate is anything else (saved
+before the validation), when an `Ability` is built, then that permission is skipped and logged at
+warn (`Permission <id> skipped: predicate "foo" is not can or cannot (action "read", target
+"user")`), the others apply, nothing raises. Fixed in 3.16.0
+([#23](https://github.com/gabrieletassoni/thecore_auth_commons/issues/23)): before it, any predicate
+name was called on the Ability (`foo` raised `NoMethodError` on every request of the role) and
+`Read` granted only `:Read`.
 
 **AUTH-036 Code reload in development.** *Today*: Given a development server with reloading on, when the code
 reloads (any file changed), then `Ability` is a fresh class without the concern and its empty
