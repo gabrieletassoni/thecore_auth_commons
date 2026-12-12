@@ -5,6 +5,9 @@ it:
       ldaps_unverified: "LDAPS, certificato non verificato"
       ldaps_customer_ca: "LDAPS, verificato con la CA del cliente"
       ldaps_system_ca: "LDAPS, verificato con le CA di sistema"
+    login_failure_throttle:
+      # The 429 of the failed-login limit (AUTH-092)
+      too_many: "Troppi accessi falliti: riprova tra %{seconds} secondi."
     oauth:
       # A refused OAuth sign-in: generic, never the email (AUTH-067)
       refused: "Il tuo account %{kind} non può accedere qui."

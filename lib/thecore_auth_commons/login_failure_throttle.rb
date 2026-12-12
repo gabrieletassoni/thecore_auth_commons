@@ -23,9 +23,11 @@ module ThecoreAuthCommons
     DEFAULT_LIMIT = 20
     PERIOD = 60 # seconds
 
-    # POST /users/sign_in and /api/vN/authenticate, any method on the OAuth callbacks.
+    # POST /users/sign_in and /api/vN/authenticate, any method on the OAuth callbacks: the web ones
+    # (/users/auth/<provider>/callback) and model_driven_api's (/auth/<provider>/callback,
+    # /api/vN/auth/<provider>/callback) (AUTH-091). Matched after RAILS_RELATIVE_URL_ROOT.
     LOGIN_POST_PATH = %r{\A/(users/sign_in|api/v\d+/authenticate)(\.json)?/?\z}
-    OAUTH_CALLBACK_PATH = %r{\A/users/auth/[^/]+/callback/?\z}
+    OAUTH_CALLBACK_PATH = %r{\A(/users|/api/v\d+)?/auth/[^/]+/callback/?\z}
     SIGN_IN_REDIRECT_PATH = %r{/users/sign_in/?\z}
     STORE_LOCK = Mutex.new
 
@@ -67,7 +69,7 @@ module ThecoreAuthCommons
       return too_many(request) if store.read(key, raw: true).to_i >= limit
 
       # Read before the call: Warden's failure app rewrites PATH_INFO to /unauthenticated.
-      oauth_callback = OAUTH_CALLBACK_PATH.match?(env["PATH_INFO"].to_s)
+      oauth_callback = OAUTH_CALLBACK_PATH.match?(app_path(env))
       status, headers, body = @app.call(env)
       store.increment(key, 1, expires_in: PERIOD * 2) if failed?(env, status, headers, oauth_callback)
       [status, headers, body]
@@ -93,8 +95,15 @@ module ThecoreAuthCommons
     end
 
     def login_attempt?(env)
-      path = env["PATH_INFO"].to_s
+      path = app_path(env)
       (env["REQUEST_METHOD"] == "POST" && LOGIN_POST_PATH.match?(path)) || OAUTH_CALLBACK_PATH.match?(path)
+    end
+
+    # PATH_INFO without the RAILS_RELATIVE_URL_ROOT prefix the routes are drawn under (AUTH-091).
+    def app_path(env)
+      path = env["PATH_INFO"].to_s
+      root = ENV["RAILS_RELATIVE_URL_ROOT"].to_s.chomp("/")
+      root.present? && path.start_with?("#{root}/") ? path.delete_prefix(root) : path
     end
 
     # 401: a wrong password or a refused (locked) user, on the web form and on the API. An OAuth
@@ -110,11 +119,19 @@ module ThecoreAuthCommons
       false
     end
 
+    # The first language of Accept-Language the app has, else the default one (AUTH-092).
+    def locale_of(request)
+      asked = request.get_header("HTTP_ACCEPT_LANGUAGE").to_s.split(",").map { |tag| tag.split(";").first.to_s.strip[0, 2] }
+      asked.find { |code| I18n.available_locales.map(&:to_s).include?(code) } || I18n.default_locale
+    end
+
     def too_many(request)
       retry_after = (PERIOD - (Time.now.to_i % PERIOD)).to_s
       Rails.logger.warn("[LoginFailureThrottle] #{client_ip(request)} over #{self.class.limit} failed logins a minute: 429 on #{request.path}")
-      message = "Too many failed login attempts: retry in #{retry_after} seconds."
-      if request.path.start_with?("/api/")
+      message = I18n.with_locale(locale_of(request)) do
+        I18n.t("thecore_auth_commons.login_failure_throttle.too_many", seconds: retry_after)
+      end
+      if app_path(request.env).start_with?("/api/")
         [429, { "content-type" => "application/json", "retry-after" => retry_after }, [{ error: message }.to_json]]
       else
         [429, { "content-type" => "text/plain; charset=utf-8", "retry-after" => retry_after }, [message]]

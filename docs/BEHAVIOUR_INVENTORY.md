@@ -623,8 +623,8 @@ model_driven_api's API login answers 401 on a refusal, which this counts.
 | AUTH-088 | security | confirmed | existing, not id-named: `test/login_failure_throttle_test.rb` |
 | AUTH-089 | security | confirmed | existing, not id-named: `test/login_failure_throttle_test.rb` |
 | AUTH-090 | host contract | confirmed | existing, not id-named: `test/login_failure_throttle_test.rb` |
-| AUTH-091 | security | disputed: [#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53) | |
-| AUTH-092 | other | disputed: [#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53) | |
+| AUTH-091 | security | confirmed | `test/login_failure_throttle_paths_test.rb` |
+| AUTH-092 | other | confirmed | `test/login_failure_throttle_paths_test.rb` |
 
 **AUTH-087 What counts.** When a request is `POST /users/sign_in`, `POST /api/v<N>/authenticate`
 (optionally `.json`, trailing slash) or any method on `/users/auth/<provider>/callback`, then a
@@ -637,7 +637,7 @@ off; a negative or non-numeric value means `20`), when an IP has that many failu
 clock minute, then every watched request from it (the right password too) answers `429` with
 `Retry-After` (seconds to the end of the minute), body
 `{"error":"Too many failed login attempts: retry in N seconds."}` under `/api/`, the same sentence
-as plain text elsewhere, and a warning log line with the IP; the next minute starts from zero;
+as plain text elsewhere (translated, AUTH-092), and a warning log line with the IP; the next minute starts from zero;
 other IPs are not affected.
 
 **AUTH-089 Client IP.** When the IP is taken, then it is the connection's peer, unless the peer is a
@@ -651,14 +651,19 @@ under concurrent first requests (all failures of concurrent requests counted), k
 `THECORE_LOGIN_THROTTLE_REDIS_URL` ignored). In the test environment nothing is counted unless a
 test sets `LoginFailureThrottle.store`.
 
-**AUTH-091 Paths not watched.** *Today*: Given OAuth configured for the API, or an installation with
-`RAILS_RELATIVE_URL_ROOT` other than `/` (the routes are drawn under it), then failures on
-model_driven_api's `/auth/<provider>/callback` and `/api/v2/auth/<provider>/callback`, and on
-`/<root>/users/sign_in` or `/<root>/api/v<N>/authenticate`, are never counted nor limited.
-*Intended* (maintainer, 2026-12-12, [#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53)): model_driven_api's OAuth callbacks are watched too, and every watched path matches after the `RAILS_RELATIVE_URL_ROOT` prefix.
+**AUTH-091 Paths watched.** Then the watched paths are matched after the `RAILS_RELATIVE_URL_ROOT`
+prefix the routes are drawn under (`/mytask/users/sign_in` with `/mytask/`), and they include
+model_driven_api's OAuth callbacks (`/auth/<provider>/callback`, `/api/v<N>/auth/<provider>/callback`)
+next to the web ones. Fixed in 3.16.0
+([#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53)): before it those were never
+counted nor limited.
 
-**AUTH-092 Language.** *Today*: When the limit answers, then the message is English in every locale.
-*Intended* (maintainer, 2026-12-12, [#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53)): translated (en, it) in the request's locale.
+**AUTH-092 Language.** When the limit answers, then the message is in the first language of the
+request's `Accept-Language` the app has, else the default one: `Troppi accessi falliti: riprova tra 55
+secondi.` (`it`), `Too many failed login attempts: retry in 55 seconds.` (`en`, and for `de`); under
+`/api/` inside `{"error": …}`. Fixed in 3.16.0
+([#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53)): before it the message was
+English in every locale.
 
 ## Routes before Warden
 
