@@ -65,4 +65,13 @@ class LdapImportTest < ActiveSupport::TestCase
     assert_match(/\A== LDAP user import: 2 servers ==\n.*server #{first.id}.*server #{second.id}/m, output)
     assert_match(/== Done: 2 users imported ==\n\z/, output)
   end
+
+  test 'AUTH-083 a refused admin bind fails that server' do
+    server = ldap_server('ldap.fake', priority: 1)
+    server.update!(admin_password: 'wrong')
+    out = StringIO.new
+
+    assert_raises(ThecoreAuthCommons::LdapImportFailed) { Ldap::Importer.new(out: out).run }
+    assert_includes out.string, "LDAP server #{server.id} (ldap.fake:389) failed: admin bind refused"
+  end
 end

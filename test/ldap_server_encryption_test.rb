@@ -51,6 +51,16 @@ class LdapServerEncryptionTest < ActiveSupport::TestCase
     Rails.logger = original
   end
 
+  test 'AUTH-079 the import skips a server whose password is unreadable' do
+    server = LdapServer.create!(host: 'h', base_dn: 'dc=x', admin_user: 'cn=admin')
+    store_raw(server, ActiveRecord::Encryption::Encryptor.new.encrypt('s3cret', key_provider:
+              ActiveRecord::Encryption::KeyProvider.new(ActiveRecord::Encryption::Key.new(SecureRandom.bytes(32)))))
+    out = StringIO.new
+
+    assert_raises(ThecoreAuthCommons::LdapImportFailed) { Ldap::Importer.new(out: out).run }
+    assert_includes out.string, "LDAP server #{server.id} (h:389) skipped: its admin password can't be read"
+  end
+
   private
 
   def raw_password(server)
