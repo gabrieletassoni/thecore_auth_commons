@@ -549,7 +549,7 @@ someone types `rails ldap:sync_users` (or enqueues the job by hand).
 | AUTH-081 | host contract | disputed: [#48](https://github.com/gabrieletassoni/thecore_auth_commons/issues/48) | existing, not id-named: `test/background_ldap_import_job_queue_test.rb` |
 | AUTH-082 | external integrations | confirmed | |
 | AUTH-083 | external integrations | confirmed | `test/ldap_import_test.rb` |
-| AUTH-084 | security | disputed: [#50](https://github.com/gabrieletassoni/thecore_auth_commons/issues/50) | |
+| AUTH-084 | security | confirmed | `test/ldap_import_test.rb` |
 | AUTH-085 | security | confirmed | `test/ldap_import_test.rb` |
 | AUTH-086 | external integrations | confirmed | `test/ldap_import_test.rb` |
 
@@ -575,11 +575,15 @@ every server failed. Fixed in 3.16.0
 ([#49](https://github.com/gabrieletassoni/thecore_auth_commons/issues/49)): before it
 `Errno::ECONNREFUSED` stopped the whole import.
 
-**AUTH-084 Users who left LDAP.** *Today*: Given a user imported earlier who is no longer in the directory
-(removed or disabled), when the import runs, then the user is untouched: still unlocked, same
-roles, same admin flag. (A disabled directory account can't sign in through LDAP, which refuses its
-bind, but a local password set by hand still works.)
-*Intended* (maintainer, 2026-12-12, [#50](https://github.com/gabrieletassoni/thecore_auth_commons/issues/50)): after a complete, untruncated search, that server's users not returned, and those disabled in AD (`userAccountControl` bit 2), are locked, within the last-admin rule.
+**AUTH-084 Users who left LDAP.** When a server's import search completes, then its users
+(`auth_source "ldap <id>"`) the search didn't return, and those whose AD account is disabled
+(`userAccountControl` bit 0x2), are locked and marked `locked_by_ldap`; a disabled account that was
+never imported is not created; a user the import locked who comes back enabled is unlocked; a lock
+set by hand (`locked_by_ldap` false), local users and other servers' users are never touched; the
+last unlocked admin is never locked (`user <id> not locked: it is the last unlocked admin`); an
+incomplete search locks nobody (AUTH-086). The server's line counts `locked` and `unlocked`. Fixed in
+3.16.0 ([#50](https://github.com/gabrieletassoni/thecore_auth_commons/issues/50), maintainer's
+decisions 2026-12-12): before it users who left the directory kept their access.
 
 **AUTH-085 Output.** When the import runs, then it prints a start line with the number of servers,
 one line per server with its counts (`LDAP server <id> (<host>:<port>): 2 imported, 0 not saved, 1
