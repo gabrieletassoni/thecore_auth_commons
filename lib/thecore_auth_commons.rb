@@ -86,14 +86,17 @@ module ThecoreAuthCommons
     u ||= User.new(email: email, auth_source: provider) if oauth_domain_allowed?(email)
     return if u.nil? || (uid && u.oauth_provider == provider && u.oauth_uid.present? && u.oauth_uid != uid)
 
-    u.oauth_provider, u.oauth_uid = provider, uid if uid
+    if uid
+      u.oauth_provider = provider
+      u.oauth_uid = uid
+    end
     u
   end
 
   # OAUTH_ALLOWED_DOMAINS: comma-separated email domains, any letter case, for which OAuth may
   # create a user (AUTH-071). Read at each sign-in.
   def self.oauth_domain_allowed?(email)
-    allowed = ENV["OAUTH_ALLOWED_DOMAINS"].to_s.split(",").map { |domain| domain.strip.downcase }.reject(&:blank?)
+    allowed = ENV["OAUTH_ALLOWED_DOMAINS"].to_s.split(",").map { |domain| domain.strip.downcase }.compact_blank
     allowed.include?(email.split("@").last.to_s)
   end
 
