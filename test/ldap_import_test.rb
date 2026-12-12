@@ -44,6 +44,17 @@ class LdapImportTest < ActiveSupport::TestCase
     assert_no_match(/anna|bob/, output)
   end
 
+  test 'AUTH-086 a truncated search is a failure for that server' do
+    server = ldap_server('ldap.fake', priority: 1)
+    FakeNetLdap.entries = [entry('anna@example.com')]
+    FakeNetLdap.result_code = 4
+
+    out = StringIO.new
+    assert_raises(ThecoreAuthCommons::LdapImportFailed) { Ldap::Importer.new(out: out).run }
+    assert_includes out.string,
+                    "LDAP server #{server.id} (ldap.fake:389) failed: search incomplete (4 Size Limit Exceeded)"
+  end
+
   private
 
   def capture_output(&)

@@ -32,7 +32,9 @@ module Ldap
       ldap = admin_connection(server) or return
 
       report(server, search(ldap, server))
-    rescue Net::LDAP::Error, SystemCallError, OpenSSL::SSL::SSLError => e
+    rescue Net::LDAP::Error => e
+      say "#{server.log_name} failed: #{e.message}"
+    rescue SystemCallError, OpenSSL::SSL::SSLError => e
       say "#{server.log_name} failed: #{e.class}: #{e.message}"
     end
 
@@ -52,12 +54,19 @@ module Ldap
       say "#{server.log_name} skipped: its admin password can't be read (SECRET_KEY_BASE changed?)"
     end
 
+    # net-ldap pages the search itself when the server advertises paged results (its root DSE: Active
+    # Directory does); an incomplete search (size limit, any non-success result) is the server's
+    # failure, never a partial success (AUTH-086).
     def search(ldap, server)
-      Result.new(imported: 0, not_saved: 0, skipped: 0).tap do |result|
-        ldap.search(base: server.base_dn, filter: Net::LDAP::Filter.present(server.auth_field)) do |entry|
-          import_entry(entry, server, result)
-        end
+      result = Result.new(imported: 0, not_saved: 0, skipped: 0)
+      filter = Net::LDAP::Filter.present(server.auth_field)
+      ldap.search(base: server.base_dn, filter: filter) do |entry|
+        import_entry(entry, server, result)
       end
+      outcome = ldap.get_operation_result
+      raise Net::LDAP::Error, "search incomplete (#{outcome.code} #{outcome.message})" unless outcome.code.to_i.zero?
+
+      result
     end
 
     def import_entry(entry, server, result)

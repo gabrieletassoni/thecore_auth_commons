@@ -551,7 +551,7 @@ someone types `rails ldap:sync_users` (or enqueues the job by hand).
 | AUTH-083 | external integrations | confirmed | `test/ldap_import_test.rb` |
 | AUTH-084 | security | disputed: [#50](https://github.com/gabrieletassoni/thecore_auth_commons/issues/50) | |
 | AUTH-085 | security | confirmed | `test/ldap_import_test.rb` |
-| AUTH-086 | external integrations | disputed: [#51](https://github.com/gabrieletassoni/thecore_auth_commons/issues/51) | |
+| AUTH-086 | external integrations | confirmed | `test/ldap_import_test.rb` |
 
 **AUTH-081 Entry points.** *Today*: When `rails ldap:sync_users` runs or `BackgroundLdapImportJob` performs,
 then `import_ldap_users_task` runs; the job goes on `ThecoreBackgroundJobs.queue_name(:default)`
@@ -587,10 +587,13 @@ skipped`; more counts in AUTH-084), and `== Done: <n> users imported ==`: no ema
 ([#49](https://github.com/gabrieletassoni/thecore_auth_commons/issues/49)): before it every imported
 email was printed, in Italian lines.
 
-**AUTH-086 Large directories.** *Today*: When the directory holds more entries than the server's size limit
-(Active Directory: 1000 by default), then the single unpaged search returns only the first ones and
-the import reports success. (Read, not probed.)
-*Intended* (maintainer, 2026-12-12, [#51](https://github.com/gabrieletassoni/thecore_auth_commons/issues/51)): a paged search; a truncated or failed search is a failure for that server and never locks anyone.
+**AUTH-086 Large directories.** When the import searches a server, then net-ldap pages the search
+itself when the server advertises paged results (Active Directory does); a search that ends
+incomplete (size limit, any non-success result code) is a failure for that server (`LDAP server <id>
+(<host>:<port>) failed: search incomplete (4 Size Limit Exceeded)`), never a complete import, and
+never locks anyone (AUTH-084). Fixed in 3.16.0
+([#51](https://github.com/gabrieletassoni/thecore_auth_commons/issues/51)): before it the search's
+result code was ignored and a truncated import reported success.
 
 ## Failed-login limit
 
