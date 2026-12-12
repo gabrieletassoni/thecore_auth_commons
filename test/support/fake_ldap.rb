@@ -21,8 +21,11 @@ module FakeLdap
   # A directory at ldap.fake for the real auth_on_single_server path (AUTH-049): admin cn=admin /
   # s3cret; entries in FakeNetLdap.entries, each binding with LDAP_PASSWORD; filters recorded.
   module FakeNetLdap
+    OperationResult = Struct.new(:code, :message)
     mattr_accessor :entries, default: []
     mattr_accessor :filters, default: []
+    mattr_accessor :search_args, default: []
+    mattr_accessor :result_code, default: 0
 
     def bind(*)
       return super unless host == 'ldap.fake'
@@ -32,12 +35,19 @@ module FakeLdap
         (FakeNetLdap.entries.map(&:dn).include?(auth[:username]) && auth[:password] == FakeLdap::LDAP_PASSWORD)
     end
 
-    def search(base:, filter:, **, &)
+    def search(base:, filter:, **args, &)
       return super unless host == 'ldap.fake'
 
       FakeNetLdap.filters << [base, filter.to_s]
+      FakeNetLdap.search_args << args
       FakeNetLdap.entries.select { |e| filter.match(e) }.each(&)
-      true
+      FakeNetLdap.result_code.zero?
+    end
+
+    def get_operation_result # rubocop:disable Naming/AccessorMethodName -- net-ldap's own name
+      return super unless host == 'ldap.fake'
+
+      OperationResult.new(FakeNetLdap.result_code, FakeNetLdap.result_code.zero? ? 'Success' : 'Size Limit Exceeded')
     end
   end
   Net::LDAP.prepend(FakeNetLdap)
