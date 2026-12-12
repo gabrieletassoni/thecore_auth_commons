@@ -78,9 +78,9 @@ Callers outside this gem:
 | AUTH-034 | host contract | confirmed | `test/abilities_test.rb` |
 | AUTH-035 | security | confirmed | `test/permission_vocabulary_test.rb` |
 | AUTH-036 | other | confirmed | `test/ability_reload_test.rb` |
-| AUTH-037 | data integrity | disputed: [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25) | |
+| AUTH-037 | data integrity | confirmed | `test/permission_links_test.rb` |
 | AUTH-038 | data integrity | confirmed | `test/role_test.rb` |
-| AUTH-039 | data integrity | disputed: [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25) | |
+| AUTH-039 | data integrity | confirmed | `test/permission_links_test.rb` |
 | AUTH-040 | data integrity | disputed: [#26](https://github.com/gabrieletassoni/thecore_auth_commons/issues/26) | |
 | AUTH-041 | other | confirmed | |
 | AUTH-042 | other | disputed: [#27](https://github.com/gabrieletassoni/thecore_auth_commons/issues/27) | |
@@ -137,20 +137,24 @@ role permission still applies. Fixed in 3.16.0
 was included once in `after_initialize` and a reload left every user, admin included, with 0 rules
 until the server restarted (MyApp ACME: 26 rules before `reload!`, 0 after).
 
-**AUTH-037 Permission rows.** *Today*: Given a predicate, action and target, when `Permission.create`, then
-predicate, action and target are required, and a second permission with the same three is invalid
-(`Predicate has already been taken`); there is no unique index behind it.
-*Intended* (maintainer, 2026-12-12, [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25)): a unique index on `permissions (predicate_id, action_id, target_id)`, after a dedupe migration.
+**AUTH-037 Permission rows.** Given a predicate, action and target, when `Permission.create`, then
+predicate, action and target are required, a second permission with the same three is invalid
+(`Predicate has already been taken`), and the database refuses it too (unique index on
+`predicate_id, action_id, target_id`). Fixed in 3.16.0
+([#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25)): before it only the
+validation stood; the migration `AddUniqueIndexesToPermissionLinks` merges stored duplicates (their
+role links move to the oldest permission, then the copies go).
 
 **AUTH-038 Role rows.** When `Role.create(name:)`, then a blank name is invalid and a name equal to an
 existing one in any letter case (`DUP` when `dup` exists) is invalid; the database has a unique
 index on `roles.name` (case-sensitive).
 
-**AUTH-039 Duplicate links.** *Today*: Given a role already linked to a user, when it is linked again
-(`user.roles << role`), then a second `RoleUser` row is created (2 rows); the same holds for a
-permission linked twice to a role (2 `PermissionRole` rows). Abilities are unchanged by the
-duplicate.
-*Intended* (maintainer, 2026-12-12, [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25)): unique indexes on `role_users (role_id, user_id)` and `permission_roles (role_id, permission_id)` after a dedupe migration; a repeated link is a validation error.
+**AUTH-039 Duplicate links.** Given a role already linked to a user, when it is linked again
+(`user.roles << role`), then `ActiveRecord::RecordInvalid` (`Role has already been taken`) and the
+database refuses it too (unique index on `role_users (role_id, user_id)`); the same for a permission
+linked twice to a role (`permission_roles (role_id, permission_id)`). Fixed in 3.16.0
+([#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25)): before it a second row
+was stored; the migration keeps the oldest link of each pair.
 
 **AUTH-040 Cascades.** *Today*: When a `Predicate`, `Action` or `Target` is destroyed, then its `Permission`s
 and their `PermissionRole`s are destroyed (destroying the `cannot` predicate removed 4 permissions
