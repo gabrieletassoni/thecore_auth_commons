@@ -44,22 +44,31 @@ module ThecoreAuthCommons
     ENV["GOOGLE_CLIENT_ID"].present? && ENV["GOOGLE_CLIENT_SECRET"].present?
   end
 
-  # Restituisce l'utente con l'email verificata dal provider OAuth, creandolo se non esiste:
-  # password casuale, auth_source = provider, nessun admin e nessun ruolo (si assegnano a mano).
-  # Di un utente esistente aggiorna solo nome e cognome: password, admin e auth_source restano,
-  # così chi ha anche una password locale può continuare a usarla. nil se l'utente non è salvabile.
+  # The user with the email the OAuth provider verified (web and model_driven_api callbacks). An
+  # existing user (any letter case) signs in: only name and surname are updated, password, admin and
+  # auth_source stay, so a local password keeps working. A new user (random password, auth_source =
+  # provider, no admin, no role) is created only for a domain of OAUTH_ALLOWED_DOMAINS; unset, nobody
+  # is created (AUTH-071). nil when refused or when the user can't be saved.
   def self.check_user(email, name, surname, provider)
+    email = email.to_s.strip.downcase
     return if email.blank?
 
-    u = User.find_or_initialize_by(email: email.to_s.strip.downcase)
+    u = User.where("lower(email) = ?", email).order(:id).first
+    return unless u || oauth_domain_allowed?(email)
+
+    u ||= User.new(email: email, auth_source: provider)
     u.name = name if u.respond_to?(:name=)
     u.surname = surname if u.respond_to?(:surname=)
-    if u.new_record?
-      u.password = u.password_confirmation = generate_secure_password
-      u.auth_source = provider # 'google' or 'microsoft'
-    end
+    u.password = u.password_confirmation = generate_secure_password if u.new_record?
     u.save if u.changed?
     u if u.persisted?
+  end
+
+  # OAUTH_ALLOWED_DOMAINS: comma-separated email domains, any letter case, for which OAuth may
+  # create a user (AUTH-071). Read at each sign-in.
+  def self.oauth_domain_allowed?(email)
+    allowed = ENV["OAUTH_ALLOWED_DOMAINS"].to_s.split(",").map { |domain| domain.strip.downcase }.reject(&:blank?)
+    allowed.include?(email.split("@").last.to_s)
   end
 
   INITIAL_ADMIN_PASSWORD_FILE = "admin_initial_password".freeze

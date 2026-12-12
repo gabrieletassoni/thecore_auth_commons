@@ -385,7 +385,7 @@ Callers outside this gem:
 | AUTH-068 | security | confirmed | existing, not id-named: `test/locked_user_web_login_test.rb` |
 | AUTH-069 | security | confirmed | `test/oauth_sign_in_test.rb` |
 | AUTH-070 | security | disputed: [#40](https://github.com/gabrieletassoni/thecore_auth_commons/issues/40) | |
-| AUTH-071 | security | disputed: [#39](https://github.com/gabrieletassoni/thecore_auth_commons/issues/39) | |
+| AUTH-071 | security | confirmed | `test/oauth_sign_in_test.rb` |
 
 **AUTH-062 Providers from the environment.** Given `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` and
 `ENTRA_TENANT_ID` all present, then the `entra_id` strategy is registered as `microsoft` (scope
@@ -403,7 +403,7 @@ Entra ID: its `email` claim), when the callback runs, then `check_user` strips a
 (` Stranger@Gmail.COM ` is the same user as `stranger@gmail.com`) and, when no user has it, creates
 one with a `generate_secure_password` password, `auth_source` `google` or `entra_id`, no admin and
 no role; every other scope is signed out, the user is signed in, `302` to the host's
-`after_sign_in_path_for`, flash `Successfully authenticated from Google account.` Creating a user is limited by AUTH-071 once #39 lands.
+`after_sign_in_path_for`, flash `Successfully authenticated from Google account.` Only for a domain of `OAUTH_ALLOWED_DOMAINS` (AUTH-071).
 
 **AUTH-065 Callback, existing user.** Given a user with that email, when the callback runs, then only
 the host's `name`/`surname` change (when the host has them); password, `admin` and `auth_source`
@@ -433,10 +433,13 @@ only (not by the tenant and object ids the strategy gives as `uid`), and `ENTRA_
 any value the strategy accepts, `common` or `organizations` included (multi-tenant).
 *Intended* (maintainer, 2026-12-12, [#40](https://github.com/gabrieletassoni/thecore_auth_commons/issues/40)): the Entra `uid` (`tid + oid`) is stored at the first link and matches the user afterwards; a different uid with the same email is refused; the first-link entries are written with the maintainer before `/tdd`.
 
-**AUTH-071 Open registration.** *Today*: Given Google is configured, when any Google account (any domain)
-completes the callback, then a user is created and signed in; with no role it holds no ability
-(AUTH-031), but it exists, appears in the users list and has a session.
-*Intended* (maintainer, 2026-12-12, [#39](https://github.com/gabrieletassoni/thecore_auth_commons/issues/39)): only emails of `OAUTH_ALLOWED_DOMAINS` (comma-separated, any case) may create a user through OAuth; unset or blank, nobody is created and only existing users sign in; others are refused like AUTH-067.
+**AUTH-071 Who OAuth creates.** When a Google or Entra ID callback brings an email no user has, then
+a user is created only when its domain is in `OAUTH_ALLOWED_DOMAINS` (comma-separated, any letter
+case, read at each sign-in: ` Company.com , partner.it` lets `new@company.COM` in); with the
+variable unset or blank nobody is created; any other email is refused like AUTH-067. An existing user
+signs in whatever the domain. Applies to model_driven_api's API callback too (`check_user`). Fixed in
+3.16.0 ([#39](https://github.com/gabrieletassoni/thecore_auth_commons/issues/39)): before it any
+account of any domain got a user and a session.
 
 ## LDAP servers
 

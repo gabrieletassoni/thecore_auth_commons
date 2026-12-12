@@ -5,12 +5,15 @@ require "test_helper"
 class CheckUserTest < ActiveSupport::TestCase
   PASSWORD = "Local-Pass-123!".freeze
 
-  test "a new OAuth user is created without admin" do
+  test "a new OAuth user of an allowed domain is created without admin" do
+    ENV["OAUTH_ALLOWED_DOMAINS"] = "example.com"
     user = ThecoreAuthCommons.check_user("new.user@example.com", "New", "User", "google")
 
     assert user.persisted?
     refute user.admin
     assert_equal "google", user.auth_source
+  ensure
+    ENV.delete("OAUTH_ALLOWED_DOMAINS")
   end
 
   test "an existing user keeps password, admin flag and auth source" do
