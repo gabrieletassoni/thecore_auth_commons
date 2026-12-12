@@ -35,6 +35,15 @@ class PermissionVocabularyTest < ActiveSupport::TestCase
     Rails.logger = original
   end
 
+  test 'AUTH-041 a permission reads as predicate, action and target, translated' do
+    update_users = permission('can', 'update', 'user')
+
+    assert_equal 'Can Update Users', update_users.display_name
+    assert_equal 'Can Manage Time Table', permission('can', 'manage', 'time_table').display_name
+    assert_equal 'Cannot Foo Bar All', permission('cannot', 'foo_bar', 'all').display_name
+    assert_equal 'Può Modificare Utenti', I18n.with_locale(:it) { update_users.display_name }
+  end
+
   private
 
   def user(email, admin: false)

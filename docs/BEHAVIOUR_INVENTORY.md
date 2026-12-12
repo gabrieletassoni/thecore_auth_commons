@@ -82,7 +82,7 @@ Callers outside this gem:
 | AUTH-038 | data integrity | confirmed | `test/role_test.rb` |
 | AUTH-039 | data integrity | confirmed | `test/permission_links_test.rb` |
 | AUTH-040 | data integrity | confirmed | `test/abilities_test.rb`, `test/permission_links_test.rb` |
-| AUTH-041 | other | confirmed | |
+| AUTH-041 | other | confirmed | `test/permission_vocabulary_test.rb` |
 | AUTH-042 | other | confirmed | `test/role_test.rb` |
 | AUTH-043 | security | confirmed | `test/user_admin_test.rb` |
 | AUTH-044 | security | confirmed | `test/user_admin_test.rb` |
