@@ -149,6 +149,8 @@ module ThecoreAuthCommons
   def self.align_user(email, entry, server)
     # Stripped and downcased, found in any letter case: never a second user for one email (AUTH-052)
     email = email.to_s.strip.downcase
+    return if email.blank? # never a user without an email (AUTH-056)
+
     user = User.where("lower(email) = ?", email).order(:id).first || User.new(email: email)
     user.auth_source = "ldap #{server.id}"
 
