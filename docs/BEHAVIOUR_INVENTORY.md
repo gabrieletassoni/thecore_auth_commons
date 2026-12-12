@@ -159,7 +159,7 @@ links apart with their own columns (MyApp's `task_type_id`, one link per task ty
 permission link was stored; the migration keeps the oldest link of each pair. Changed in 3.16.1: 3.16.0
 also made `role_users` unique and its migration deleted repeated user links, which broke MyApp's
 per-task-type bindings; 3.16.1 leaves `role_users` alone and `DropUniqueIndexOnRoleUsers` removes that
-index where 3.16.0 created it (maintainer's decision to be confirmed).
+index where 3.16.0 created it (confirmed by the maintainer, 2026-12-12).
 
 **AUTH-040 Cascades.** When a `Predicate`, `Action` or `Target` is destroyed, then its `Permission`s
 and their `PermissionRole`s are destroyed; when a `Role` is destroyed, its `RoleUser` and
