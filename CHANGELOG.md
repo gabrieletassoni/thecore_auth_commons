@@ -14,6 +14,7 @@
 - `RailsAdmin::LdapServer` (navigation label, icon, `admin_password` as a password field): thecore_ui_rails_admin configures LdapServer from its 3.12.0 (#45, thecore_ui_rails_admin#41; thecore ADR 0014 kind A). Update both together.
 
 ### Fixed
+- The failed-login limit also watches model_driven_api's OAuth callbacks and every path under `RAILS_RELATIVE_URL_ROOT`, and answers 429 in the request's language (en, it) (#53, AUTH-091, AUTH-092).
 - An LDAP import search that ends incomplete (size limit, any non-success result) is a failure for that server instead of a silent partial success (#51, AUTH-086; net-ldap already pages when the server supports it).
 - The LDAP import (`rails ldap:sync_users`, `BackgroundLdapImportJob`, now `Ldap::Importer`) goes on past a failing server and fails only when every server failed (`ThecoreAuthCommons::LdapImportFailed`); its output gives counts per server and no email (#49, AUTH-083, AUTH-085).
 - **Security**: `LdapServer#admin_password` is encrypted at rest (#46, AUTH-079), with the host's Active Record encryption keys or, when it has none (every Labs host), a key derived from `SECRET_KEY_BASE`; existing clear passwords are still read and the migration `EncryptLdapServerAdminPasswords` encrypts them. If `SECRET_KEY_BASE` changes the password must be typed again: `test_connection` says so, sign-in and import skip the server.
