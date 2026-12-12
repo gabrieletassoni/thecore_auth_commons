@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53) · [Routes before Warden](#routes-before-warden) (drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -583,6 +583,33 @@ model_driven_api's `/auth/<provider>/callback` and `/api/v2/auth/<provider>/call
 
 **AUTH-092 Language.** *Today*: When the limit answers, then the message is English in every locale.
 *Intended* (maintainer, 2026-12-12, [#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53)): translated (en, it) in the request's locale.
+
+## Routes before Warden
+
+`ThecoreAuthCommons::LoadRoutesBeforeWarden` (`lib/thecore_auth_commons/load_routes_before_warden.rb`),
+a Rack middleware the engine inserts right before Devise's `Warden::Manager`
+(`lib/thecore_auth_commons/engine.rb`; private ticket 6329, 3.8.2). With `config.eager_load` off
+(development, tests outside CI) Rails 8 draws the routes on the first request, inside the router;
+Devise registers Warden's strategies only when the routes load, but Warden copies its config when
+the request enters `Warden::Manager`, before the router. Covered by
+`test/load_routes_before_warden_test.rb` (not id-named); the cold sign-in end to end by the MyApp
+ACME host's `test/integration/first_request_sign_in_test.rb` (a fresh process). Read (2026-12-12).
+
+Callers outside this gem: none (the engine inserts it); every host relies on it in development.
+
+| id | risk | status | test |
+| --- | --- | --- | --- |
+| AUTH-093 | host contract | proposed | existing, not id-named: `test/load_routes_before_warden_test.rb` |
+| AUTH-094 | security | proposed | existing, not id-named: `test/load_routes_before_warden_test.rb` |
+
+**AUTH-093 Position.** When the app boots, then the middleware sits immediately before
+`Warden::Manager` in the stack.
+
+**AUTH-094 First request of a process.** Given `config.eager_load` off and no request served yet,
+when the first request is a sign-in with the right password (or carries an open session), then the
+routes are loaded before Warden sees it, so the sign-in succeeds (and the session is recognised);
+after that, and always with `eager_load` on, it does nothing more than
+`reload_routes_unless_loaded`, which returns at once.
 
 ## Final abilities
 
