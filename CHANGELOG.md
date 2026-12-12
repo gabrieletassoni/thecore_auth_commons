@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- `Role#display_name` always returns a String: it reads `roles.<name>`, then the legacy top-level key only when it is a String (deprecated: move role translations under `roles:`), then the titleized name; `admin` returned a whole translation namespace (#27, AUTH-042).
 - Nobody creates or destroys an `Action` through an Ability, whatever the admin flag or a role grants: `FinalAbilities::ThecoreAuthCommons` (until now an admin could destroy one, with every permission using it, outside RailsAdmin) (#26, AUTH-040).
 - Unique indexes on `permissions (predicate_id, action_id, target_id)`, `role_users (role_id, user_id)` and `permission_roles (role_id, permission_id)`, with validations on the two link tables; the migration merges duplicates already stored (none on the Labs databases, 2026-12-12) (#25, AUTH-037, AUTH-039).
 - In development, a code reload no longer leaves every user (admin included) without permissions until restart: the host's `Ability` gets the concern in `config.to_prepare` (#24, AUTH-036).
