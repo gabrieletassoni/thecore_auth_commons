@@ -230,10 +230,10 @@ Callers outside this gem:
 | AUTH-046 | security | confirmed | `test/sign_in_test.rb` |
 | AUTH-047 | security | confirmed | `test/sign_in_test.rb` |
 | AUTH-048 | other | confirmed | `test/sign_in_test.rb` |
-| AUTH-049 | external integrations | confirmed | `test/sign_in_test.rb` |
-| AUTH-050 | external integrations | confirmed | `test/sign_in_test.rb` |
+| AUTH-049 | external integrations | confirmed | `test/ldap_sign_in_test.rb` |
+| AUTH-050 | external integrations | confirmed | `test/ldap_sign_in_test.rb` |
 | AUTH-051 | security | confirmed | `test/align_user_test.rb` |
-| AUTH-052 | data integrity | confirmed | `test/sign_in_test.rb`, `test/merge_case_duplicate_users_test.rb` |
+| AUTH-052 | data integrity | confirmed | `test/ldap_sign_in_test.rb`, `test/merge_case_duplicate_users_test.rb` |
 | AUTH-053 | host contract | confirmed | `test/align_user_test.rb` |
 | AUTH-054 | security | confirmed | `test/align_user_test.rb` |
 | AUTH-055 | external integrations | confirmed | `test/align_user_test.rb` |
@@ -242,7 +242,7 @@ Callers outside this gem:
 | AUTH-058 | data integrity | confirmed | `test/user_validations_test.rb` |
 | AUTH-059 | security | confirmed | `test/user_validations_test.rb` |
 | AUTH-060 | host contract | confirmed | `test/user_validations_test.rb` |
-| AUTH-061 | security | confirmed | `test/sign_in_test.rb` |
+| AUTH-061 | security | confirmed | `test/ldap_sign_in_test.rb` |
 | AUTH-095 | security | confirmed | `test/align_user_test.rb` |
 | AUTH-096 | security | confirmed | `test/align_user_test.rb` |
 
