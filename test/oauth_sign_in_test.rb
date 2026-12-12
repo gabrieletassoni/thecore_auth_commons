@@ -50,6 +50,44 @@ class OauthSignInTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'AUTH-070 the first sign-in links the provider id to the user found by email' do
+    user = User.create!(email: 'anna@company.com', password: PASSWORD, password_confirmation: PASSWORD)
+
+    callback('anna@company.com', uid: 'g-1')
+
+    assert_redirected_to '/'
+    assert_equal %w[google g-1], user.reload.values_at(:oauth_provider, :oauth_uid)
+  end
+
+  test 'AUTH-070 once linked, the provider id finds the user, whatever email the provider sends' do
+    user = User.create!(email: 'anna@company.com', password: PASSWORD, password_confirmation: PASSWORD)
+    callback('anna@company.com', uid: 'g-1')
+    delete '/users/sign_out'
+
+    callback('anna.renamed@company.com', uid: 'g-1')
+
+    assert_redirected_to '/'
+    assert_equal 'anna@company.com', user.reload.email
+    assert_not User.exists?(email: 'anna.renamed@company.com')
+  end
+
+  test 'AUTH-070 another provider id with a linked email is refused' do
+    User.create!(email: 'anna@company.com', password: PASSWORD, password_confirmation: PASSWORD)
+    callback('anna@company.com', uid: 'g-1')
+    delete '/users/sign_out'
+
+    callback('anna@company.com', uid: 'g-2')
+
+    assert_redirected_to new_user_session_path
+    assert_equal "Your Google account can't sign in here.", flash[:alert]
+  end
+
+  test 'AUTH-070 a user created by OAuth is linked at once' do
+    with_allowed_domains('company.com') { callback('new@company.com', uid: 'g-9') }
+
+    assert_equal %w[google g-9], User.find_by(email: 'new@company.com').values_at(:oauth_provider, :oauth_uid)
+  end
+
   private
 
   def with_allowed_domains(value)
@@ -60,7 +98,8 @@ class OauthSignInTest < ActionDispatch::IntegrationTest
     original.nil? ? ENV.delete('OAUTH_ALLOWED_DOMAINS') : ENV['OAUTH_ALLOWED_DOMAINS'] = original
   end
 
-  def callback(email, name: 'Work', surname: 'Er', uid: '123')
+  # Each account has its own provider id unless the test says otherwise.
+  def callback(email, name: 'Work', surname: 'Er', uid: "uid-#{email.to_s.strip.downcase}")
     auth = OmniAuth::AuthHash.new(provider: 'google_oauth2', uid: uid,
                                   info: { email: email, first_name: name, last_name: surname })
     get '/test_oauth/google', env: { 'omniauth.auth' => auth }

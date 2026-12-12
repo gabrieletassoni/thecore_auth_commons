@@ -44,24 +44,37 @@ module ThecoreAuthCommons
     ENV["GOOGLE_CLIENT_ID"].present? && ENV["GOOGLE_CLIENT_SECRET"].present?
   end
 
-  # The user with the email the OAuth provider verified (web and model_driven_api callbacks). An
-  # existing user (any letter case) signs in: only name and surname are updated, password, admin and
-  # auth_source stay, so a local password keeps working. A new user (random password, auth_source =
-  # provider, no admin, no role) is created only for a domain of OAUTH_ALLOWED_DOMAINS; unset, nobody
-  # is created (AUTH-071). nil when refused or when the user can't be saved.
-  def self.check_user(email, name, surname, provider)
+  # The user an OAuth sign-in (web and model_driven_api callbacks) belongs to. With the provider's
+  # uid: the user linked to provider + uid; else the user with that email (any letter case), linked
+  # now unless it is already linked to another uid of the same provider (refused, AUTH-070). An
+  # existing user only gets name and surname updated: password, admin and auth_source stay, so a
+  # local password keeps working. A new user (random password, auth_source = provider, no admin, no
+  # role) is created only for a domain of OAUTH_ALLOWED_DOMAINS; unset, nobody is created (AUTH-071).
+  # Without uid (older callers) the email alone decides. nil when refused or not saved.
+  def self.check_user(email, name, surname, provider, uid: nil)
     email = email.to_s.strip.downcase
-    return if email.blank?
+    uid = uid.presence&.to_s
+    u = User.find_by(oauth_provider: provider, oauth_uid: uid) if uid
+    u ||= oauth_user_by_email(email, provider, uid) or return
 
-    u = User.where("lower(email) = ?", email).order(:id).first
-    return unless u || oauth_domain_allowed?(email)
-
-    u ||= User.new(email: email, auth_source: provider)
     u.name = name if u.respond_to?(:name=)
     u.surname = surname if u.respond_to?(:surname=)
     u.password = u.password_confirmation = generate_secure_password if u.new_record?
     u.save if u.changed?
     u if u.persisted?
+  end
+
+  # The user with that email, linked to provider + uid; a new one for an allowed domain; nil when the
+  # email is blank, linked to another uid, or of a domain OAuth may not create.
+  def self.oauth_user_by_email(email, provider, uid)
+    return if email.blank?
+
+    u = User.where("lower(email) = ?", email).order(:id).first
+    u ||= User.new(email: email, auth_source: provider) if oauth_domain_allowed?(email)
+    return if u.nil? || (uid && u.oauth_provider == provider && u.oauth_uid.present? && u.oauth_uid != uid)
+
+    u.oauth_provider, u.oauth_uid = provider, uid if uid
+    u
   end
 
   # OAUTH_ALLOWED_DOMAINS: comma-separated email domains, any letter case, for which OAuth may

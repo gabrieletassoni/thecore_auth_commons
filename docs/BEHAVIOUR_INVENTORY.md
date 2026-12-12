@@ -384,7 +384,7 @@ Callers outside this gem:
 | AUTH-067 | other | confirmed | `test/oauth_sign_in_test.rb` |
 | AUTH-068 | security | confirmed | existing, not id-named: `test/locked_user_web_login_test.rb` |
 | AUTH-069 | security | confirmed | `test/oauth_sign_in_test.rb` |
-| AUTH-070 | security | disputed: [#40](https://github.com/gabrieletassoni/thecore_auth_commons/issues/40) | |
+| AUTH-070 | security | confirmed | `test/oauth_sign_in_test.rb` |
 | AUTH-071 | security | confirmed | `test/oauth_sign_in_test.rb` |
 
 **AUTH-062 Providers from the environment.** Given `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` and
@@ -428,10 +428,16 @@ outcome (`OAuth Google: signed in`, `OAuth Google: refused`): no email, name or 
 Fixed in 3.16.0 ([#41](https://github.com/gabrieletassoni/thecore_auth_commons/issues/41)): before
 it the log printed `auth.info` and the uid, email, name and surname.
 
-**AUTH-070 Entra ID identity.** *Today*: When Entra ID answers, then the user is matched by the `email` claim
-only (not by the tenant and object ids the strategy gives as `uid`), and `ENTRA_TENANT_ID` may be
-any value the strategy accepts, `common` or `organizations` included (multi-tenant).
-*Intended* (maintainer, 2026-12-12, [#40](https://github.com/gabrieletassoni/thecore_auth_commons/issues/40)): the Entra `uid` (`tid + oid`) is stored at the first link and matches the user afterwards; a different uid with the same email is refused; the first-link entries are written with the maintainer before `/tdd`.
+**AUTH-070 OAuth identity.** When a Google or Entra ID callback brings the provider's own id (`uid`:
+Google `sub`, Entra ID tenant + object id), then the user linked to that provider and id signs in,
+whatever email the provider sends now; with no such user, the user with that email (any letter case)
+is linked (`users.oauth_provider`, `users.oauth_uid`, unique together) and signs in, unless it is
+already linked to another id of the same provider (refused like AUTH-067); a user OAuth creates
+(AUTH-071) is linked at once. `ENTRA_TENANT_ID` should be the customer's single tenant (the user
+guide says so). `check_user` without `uid:` (model_driven_api's API callback until its #13) matches by
+email only. Fixed in 3.16.0 ([#40](https://github.com/gabrieletassoni/thecore_auth_commons/issues/40),
+maintainer's decisions 2026-12-12: Google too): before it the user was matched by the email claim
+only.
 
 **AUTH-071 Who OAuth creates.** When a Google or Entra ID callback brings an email no user has, then
 a user is created only when its domain is in `OAUTH_ALLOWED_DOMAINS` (comma-separated, any letter
