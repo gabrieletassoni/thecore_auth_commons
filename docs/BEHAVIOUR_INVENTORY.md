@@ -76,7 +76,7 @@ Callers outside this gem:
 | AUTH-032 | security | confirmed | `test/abilities_test.rb` |
 | AUTH-033 | security | confirmed | `test/abilities_test.rb` |
 | AUTH-034 | host contract | confirmed | `test/abilities_test.rb` |
-| AUTH-035 | security | confirmed | `test/abilities_test.rb` |
+| AUTH-035 | security | confirmed | `test/permission_vocabulary_test.rb` |
 | AUTH-036 | other | disputed: [#24](https://github.com/gabrieletassoni/thecore_auth_commons/issues/24) | |
 | AUTH-037 | data integrity | disputed: [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25) | |
 | AUTH-038 | data integrity | confirmed | `test/role_test.rb` |

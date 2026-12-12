@@ -85,35 +85,6 @@ class AbilitiesTest < ActiveSupport::TestCase
     end
   end
 
-  test 'AUTH-035 a predicate is can or cannot, an action is lowercase' do
-    assert Predicate.new(name: 'can').valid?
-    assert Predicate.new(name: 'cannot').valid?
-    assert_not Predicate.new(name: 'foo').valid?
-    assert_not Predicate.new(name: 'Can').valid?
-    assert Action.new(name: 'bulk_delete').valid?
-    assert_not Action.new(name: 'Read').valid?
-  end
-
-  test 'AUTH-035 a stored permission with another predicate is skipped and logged, never raised' do
-    reader = user('reader@example.com')
-    weird = permission('can', 'read', 'user')
-    weird.predicate.update_column(:name, 'foo')
-    reader.roles << role('weird', weird, permission('can', 'read', 'role'))
-    log = StringIO.new
-    original = Rails.logger
-    Rails.logger = ActiveSupport::Logger.new(log)
-
-    ability = Ability.new(reader)
-
-    assert ability.cannot?(:read, User)
-    assert ability.can?(:read, Role)
-    assert_match(
-      /Permission #{weird.id} skipped: predicate "foo" is not can or cannot \(action "read", target "user"\)/, log.string
-    )
-  ensure
-    Rails.logger = original
-  end
-
   private
 
   def user(email, admin: false)
