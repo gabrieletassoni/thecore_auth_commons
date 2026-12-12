@@ -8,10 +8,7 @@ class Users::SessionsController < Devise::SessionsController
       sign_in_and_redirect(resource)
     else
       Rails.logger.info("Authentication: Not found a local user, trying LDAP")
-      user = Ldap::Authenticator.new(
-        email: params[:user][:email],
-        password: params[:user][:password],
-      ).authenticate
+      user = Ldap::Authenticator.new(email: form_field(:email), password: form_field(:password)).authenticate
 
       if user
         sign_in_and_redirect(user)
@@ -22,6 +19,12 @@ class Users::SessionsController < Devise::SessionsController
   end
 
   private
+
+  # The form's user[email] / user[password]; nothing when the form has no user fields (AUTH-048).
+  def form_field(name)
+    fields = params[:user]
+    fields.respond_to?(:key?) ? fields[name] : nil
+  end
 
   # A user Devise refuses (User#active_for_authentication? false: a locked one) must get exactly
   # the wrong-password answer, never the failure app's 302, which would tell that the password was

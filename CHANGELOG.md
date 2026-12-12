@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- A sign-in form without `user` fields answers like a wrong password (401) instead of 500 (#31, AUTH-048).
 - The last unlocked admin can't be locked (until now the only admin could be, while non-admins were unlocked), with an en/it message; the unused `cannot_unlock_last_admin` key is now `cannot_lock_last_admin` (#28, AUTH-044).
 - The last admin can't be destroyed (#29, AUTH-045).
 - `Role#display_name` always returns a String: it reads `roles.<name>`, then the legacy top-level key only when it is a String (deprecated: move role translations under `roles:`), then the titleized name; `admin` returned a whole translation namespace (#27, AUTH-042).

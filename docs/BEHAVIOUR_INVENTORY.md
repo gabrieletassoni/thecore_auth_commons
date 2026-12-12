@@ -225,7 +225,7 @@ Callers outside this gem:
 | --- | --- | --- | --- |
 | AUTH-046 | security | confirmed | existing, not id-named: `test/locked_user_web_login_test.rb` |
 | AUTH-047 | security | confirmed | existing, not id-named: `test/locked_user_web_login_test.rb` |
-| AUTH-048 | other | disputed: [#31](https://github.com/gabrieletassoni/thecore_auth_commons/issues/31) | |
+| AUTH-048 | other | confirmed | `test/sign_in_test.rb` |
 | AUTH-049 | external integrations | confirmed | |
 | AUTH-050 | external integrations | disputed: [#32](https://github.com/gabrieletassoni/thecore_auth_commons/issues/32) | |
 | AUTH-051 | security | confirmed | |
@@ -249,9 +249,11 @@ password, then `302` to the host's `after_sign_in_path_for`, flash `Signed in su
 email, or the right password of a locked user (local or LDAP), and no LDAP server authenticates it,
 then `401`, the sign-in form again, flash `Invalid credentials or password.`, nobody signed in.
 
-**AUTH-048 Malformed form.** *Today*: When `POST /users/sign_in` without a `user` parameter, or with `user`
-as a String, then `500` (`params[:user][:email]` on a non-Hash).
-*Intended* (maintainer, 2026-12-12, [#31](https://github.com/gabrieletassoni/thecore_auth_commons/issues/31)): the same answer as a wrong password (`401`, counted by the throttle).
+**AUTH-048 Malformed form.** When `POST /users/sign_in` comes without a `user` parameter, or with
+`user` as a String, then the answer is the wrong-password one (`401`, the form, `Invalid credentials
+or password.`), counted by the failed-login limit. Fixed in 3.16.0
+([#31](https://github.com/gabrieletassoni/thecore_auth_commons/issues/31)): before it, `500`
+(`params[:user][:email]` on a non-Hash).
 
 **AUTH-049 LDAP fallback.** Given the local strategy refused, when the password is not blank, then
 every `LdapServer`, `priority` ascending: bind as `admin_user`/`admin_password` (a refused bind:
