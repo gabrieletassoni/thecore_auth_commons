@@ -27,6 +27,8 @@ class LdapServer < ApplicationRecord
   # read it, nothing serializes it. `methods:` is dropped too, since attributes,
   # attributes_before_type_cast and friends would carry it, and LdapServer serializes no method.
   WRITE_ONLY_ATTRIBUTES = %w[admin_password].freeze
+  # Encrypted at rest (AUTH-079); a password stored in clear before 3.16.0 is still read.
+  encrypts :admin_password, support_unencrypted_data: true, **ThecoreAuthCommons.admin_password_encryption
   # Nor shown by inspect (logs, consoles, error reports): [FILTERED] (AUTH-061).
   self.filter_attributes += WRITE_ONLY_ATTRIBUTES
 
@@ -49,6 +51,12 @@ class LdapServer < ApplicationRecord
     when "ldaps_system_ca"
       { method: :simple_tls, tls_options: OpenSSL::SSL::SSLContext::DEFAULT_PARAMS.dup }
     end
+  end
+
+  # True when the stored password was encrypted with another key (SECRET_KEY_BASE changed): it must
+  # be typed again. Rails then hands the ciphertext back as if it were clear text (AUTH-079).
+  def admin_password_unreadable?
+    ActiveRecord::Encryption.encryptor.encrypted?(admin_password.to_s)
   end
 
   # How logs name a server: never the object, which carries the admin password (AUTH-061).
@@ -87,6 +95,10 @@ class LdapServer < ApplicationRecord
   def test_connection
     if admin_user.blank? || admin_password.blank?
       return ConnectionResult.new(success: false, message: I18n.t("ldap_server.test_connection.no_admin_credentials"))
+    end
+    if admin_password_unreadable?
+      return ConnectionResult.new(success: false,
+                                  message: I18n.t("ldap_server.test_connection.admin_password_unreadable"))
     end
 
     ldap = ldap(username: admin_user, password: admin_password)

@@ -10,6 +10,10 @@ module Ldap
     end
 
     def auth_on_single_server(server)
+      if server.admin_password_unreadable?
+        Rails.logger.warn("#{server.log_name} skipped: its admin password can't be read (SECRET_KEY_BASE changed?)")
+        return nil
+      end
       Rails.logger.debug("LDAP: binding as admin on #{server.log_name}")
       ldap = server.ldap(username: server.admin_user, password: server.admin_password)
 

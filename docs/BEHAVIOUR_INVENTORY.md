@@ -473,7 +473,7 @@ Callers outside this gem:
 | AUTH-076 | external integrations | confirmed | existing, not id-named: `test/ldap_server_test_connection_test.rb` |
 | AUTH-077 | data integrity | confirmed | existing, not id-named: `test/ldap_server_removal_test.rb` |
 | AUTH-078 | security | confirmed | `test/ldap_transport_test.rb` |
-| AUTH-079 | security | disputed: [#46](https://github.com/gabrieletassoni/thecore_auth_commons/issues/46) | |
+| AUTH-079 | security | confirmed | `test/ldap_server_encryption_test.rb` |
 | AUTH-080 | host contract | disputed: [#45](https://github.com/gabrieletassoni/thecore_auth_commons/issues/45) | |
 
 **AUTH-072 Fields.** When an `LdapServer` is validated, then `host` and `base_dn` are required
@@ -519,9 +519,16 @@ migration gives existing servers the same. Fixed in 3.16.0
 ([#43](https://github.com/gabrieletassoni/thecore_auth_commons/issues/43)): before it `use_ssl`
 meant LDAPS without certificate verification and nothing else could be chosen.
 
-**AUTH-079 Stored admin password.** *Today*: When an admin password is saved, then it is stored in clear in
-`ldap_servers.admin_password` (encryption is release/4, host ADR 0046).
-*Intended* (maintainer, 2026-12-12, [#46](https://github.com/gabrieletassoni/thecore_auth_commons/issues/46)): encrypted at rest in release/3 (Active Record Encryption), existing clear rows still readable and migrated, no new mandatory host configuration.
+**AUTH-079 Stored admin password.** When an admin password is saved, then `ldap_servers.admin_password`
+holds it encrypted (Active Record Encryption, non-deterministic), with the host's Active Record
+encryption keys when it has them, else with a key derived from `SECRET_KEY_BASE` for this attribute
+only (every Labs host, 2026-12-12); reading it gives the clear text back. A password stored in clear
+before 3.16.0 is still read, and the migration `EncryptLdapServerAdminPasswords` encrypts it. A
+password encrypted with another key (`SECRET_KEY_BASE` changed) is never raised:
+`admin_password_unreadable?` is true, `test_connection` fails with `The stored admin password can't be
+read (has SECRET_KEY_BASE changed?): type it again`, sign-in and import skip the server with a
+warning. Fixed in 3.16.0 ([#46](https://github.com/gabrieletassoni/thecore_auth_commons/issues/46),
+brought forward from release/4 by the maintainer): before it the password was stored in clear.
 
 **AUTH-080 RailsAdmin configuration.** *Today*: Given RailsAdmin is loaded, when the model loads, then it is
 listed under the Settings label with the `fa fa-passport` icon and `admin_password` is a
