@@ -77,7 +77,7 @@ Callers outside this gem:
 | AUTH-033 | security | confirmed | `test/abilities_test.rb` |
 | AUTH-034 | host contract | confirmed | `test/abilities_test.rb` |
 | AUTH-035 | security | confirmed | `test/permission_vocabulary_test.rb` |
-| AUTH-036 | other | disputed: [#24](https://github.com/gabrieletassoni/thecore_auth_commons/issues/24) | |
+| AUTH-036 | other | confirmed | `test/ability_reload_test.rb` |
 | AUTH-037 | data integrity | disputed: [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25) | |
 | AUTH-038 | data integrity | confirmed | `test/role_test.rb` |
 | AUTH-039 | data integrity | disputed: [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25) | |
@@ -129,11 +129,13 @@ warn (`Permission <id> skipped: predicate "foo" is not can or cannot (action "re
 name was called on the Ability (`foo` raised `NoMethodError` on every request of the role) and
 `Read` granted only `:Read`.
 
-**AUTH-036 Code reload in development.** *Today*: Given a development server with reloading on, when the code
-reloads (any file changed), then `Ability` is a fresh class without the concern and its empty
-`initialize` runs: every user, admin included, holds 0 rules until the server restarts (MyTask IMAS:
-admin 26 rules before `reload!`, 0 after).
-*Intended* (maintainer, 2026-12-12, [#24](https://github.com/gabrieletassoni/thecore_auth_commons/issues/24)): the concern is included in `config.to_prepare`; after a reload an admin still `can?(:manage, :all)`.
+**AUTH-036 Code reload in development.** Given a development server with reloading on, when the code
+reloads (any file changed) and `Ability` becomes a fresh class with the host's empty `initialize`,
+then `config.to_prepare` includes the concern again: an admin still `can?(:manage, :all)` and every
+role permission still applies. Fixed in 3.16.0
+([#24](https://github.com/gabrieletassoni/thecore_auth_commons/issues/24)): before it, the concern
+was included once in `after_initialize` and a reload left every user, admin included, with 0 rules
+until the server restarted (MyTask IMAS: 26 rules before `reload!`, 0 after).
 
 **AUTH-037 Permission rows.** *Today*: Given a predicate, action and target, when `Permission.create`, then
 predicate, action and target are required, and a second permission with the same three is invalid

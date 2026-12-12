@@ -9,7 +9,7 @@ Rails engine that provides authentication (Devise: local, LDAP, OAuth2) and data
 - `app/models/` — `User`, `Role`, `RoleUser`, `Permission` (predicate + action + target), `PermissionRole`, vocabularies `Predicate`/`Action`/`Target`, `LdapServer` (+ its `api`/`rails_admin` concerns), `OtpChallenge` (email OTP)
 - `app/controllers/users/` — `SessionsController` (local → LDAP fallback), `OmniauthCallbacksController`
 - `app/services/ldap/authenticator.rb`, `app/jobs/background_ldap_import_job.rb`
-- `config/initializers/` — `abilities.rb` (base rules), `concern_cancancan.rb` + `after_initialize.rb` (DB permissions into the host's `Ability`), `omniauth.rb`
+- `config/initializers/` — `abilities.rb` (base rules), `concern_cancancan.rb` + `after_initialize.rb` (DB permissions into the host's `Ability`, in `to_prepare`: again after every dev reload), `omniauth.rb`
 - `lib/thecore_auth_commons.rb` — `seed_first_admin`, `check_user`, `align_user`, `generate_secure_password`, `import_ldap_users_task`
 - `db/seeds.rb`, `db/migrate/`; full annotated tree in `docs/agents/repository-layout.md`
 
