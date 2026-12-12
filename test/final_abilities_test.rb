@@ -17,14 +17,23 @@ class FinalAbilitiesTest < ActiveSupport::TestCase
     end
   end
 
+  # A later final rule that grants it back.
+  class RoleDestroyAllowed
+    include CanCan::Ability
+
+    def initialize(_user)
+      can :destroy, Role
+    end
+  end
+
   setup do
     @user = User.create!(email: 'worker@example.com', password: PASSWORD, password_confirmation: PASSWORD)
     @user.roles << role_with_permission('can', 'manage', 'all')
   end
 
   teardown do
-    [FinalAbilities, Abilities].each do |namespace|
-      namespace.send(:remove_const, :NoRoleDestroy) if namespace.const_defined?(:NoRoleDestroy, false)
+    { FinalAbilities => [:ZzAllow, :NoRoleDestroy], Abilities => [:NoRoleDestroy] }.each do |namespace, names|
+      names.each { |name| namespace.send(:remove_const, name) if namespace.const_defined?(name, false) }
     end
   end
 
@@ -35,6 +44,13 @@ class FinalAbilitiesTest < ActiveSupport::TestCase
 
     assert ability.cannot?(:destroy, Role)
     assert ability.can?(:update, Role)
+  end
+
+  test 'AUTH-029 FinalAbilities classes are merged in name order' do
+    FinalAbilities.const_set(:ZzAllow, RoleDestroyAllowed)
+    FinalAbilities.const_set(:NoRoleDestroy, NoRoleDestroy)
+
+    assert Ability.new(@user).can?(:destroy, Role), 'ZzAllow comes after NoRoleDestroy, so it wins'
   end
 
   test 'AUTH-029 with no FinalAbilities class the role permissions still come last' do
