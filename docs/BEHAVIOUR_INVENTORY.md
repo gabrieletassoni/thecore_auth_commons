@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
-- **Seams**: Authorization, abilities and DB permissions (not drafted; [Final abilities](#final-abilities) only, ui_ra #36) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (drafted; [Final abilities](#final-abilities) confirmed, ui_ra #36) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -38,6 +38,149 @@ it answered false for every role; hosts had to query the roles directly.
 | id | given / when / then | risk | status | test |
 | --- | --- | --- | --- | --- |
 | AUTH-011 | given a user linked to a Role named `supervisor`, when `has_role?("supervisor")` or `has_role?(:supervisor)`, then true; for a role name the user is not linked to (existing or not), or for a user without roles, then false; the name matches in any letter case (Role names are unique in any case), otherwise exactly (`super`, `supervisor ` answer false) | correctness | confirmed | `test/user_has_role_test.rb` |
+
+## Authorization, abilities and DB permissions
+
+How a request's `Ability` is built and what the permission tables accept.
+`Abilities::ThecoreAuthCommons` (`config/initializers/abilities.rb`, the base rules);
+`ThecoreAuthCommonsCanCanCanConcern` (`config/initializers/concern_cancancan.rb`), included into the
+host's `Ability` by `config/initializers/after_initialize.rb` (which also eager-loads every namespace
+in development, internal); the models `Permission`, `PermissionRole`, `Predicate`, `Action`,
+`Target`, `Role`, `RoleUser` and the admin/locked validations of `User`. The last layer,
+`FinalAbilities`, has its own section ([Final abilities](#final-abilities), AUTH-029).
+Probed in the Dummy app on PostgreSQL (2026-12-12); AUTH-036 probed in the MyApp ACME host in
+development.
+
+Callers outside this gem:
+- every release/3 host's `app/models/ability.rb` (11 hosts): an empty `initialize`, or none
+  (myshop-globex), that the concern replaces;
+- `Abilities::*` classes merged in layer 2: thecore_backend_commons, thecore_background_jobs,
+  thecore_ui_commons, thecore_ui_rails_admin, thecore_print_commons, thecore-example-items-common,
+  thecore-example-items-importer, thecore-example-check-items, corporate-printers, zpl_management,
+  spot_delivery_receipts, myshop_models (two), myapp;
+- `FinalAbilities::ThecoreUiRailsAdmin` (thecore_ui_rails_admin 3.11.0: `cannot` create, destroy,
+  show Settings; create, destroy, update, edit, show `Action`);
+- model_driven_api `Api::V2` / `Api::V3::ApplicationController` (`authorize!`, `accessible_by`),
+  thecore_ui_rails_admin `RailsAdmin::Config.authorize_with :cancancan`;
+- `Ability.new(user)` directly: myapp `Endpoints::Task` and `Endpoints::TimeTable`, MyApp ACME
+  `lib/pdf_action_authorization.rb` and `config/initializers/task_concern.rb`;
+- writers of permission rows: myapp `db/seeds.rb` (Pianificatore, Manutentore, File manager:
+  `Predicate.find_by!`, `Target.find_by!`, `Permission.find_or_create_by!`,
+  `PermissionRole.find_or_create_by!`), MyApp ACME `lib/agent_reader.rb` (Targets named
+  `model.to_s.underscore`, `can read` per model).
+
+| id | risk | status | test |
+| --- | --- | --- | --- |
+| AUTH-030 | security | proposed | |
+| AUTH-031 | security | proposed | |
+| AUTH-032 | security | proposed | |
+| AUTH-033 | security | proposed | |
+| AUTH-034 | host contract | proposed | |
+| AUTH-035 | security | proposed | |
+| AUTH-036 | other | proposed | |
+| AUTH-037 | data integrity | proposed | |
+| AUTH-038 | data integrity | proposed | |
+| AUTH-039 | data integrity | proposed | |
+| AUTH-040 | data integrity | proposed | |
+| AUTH-041 | other | proposed | |
+| AUTH-042 | other | proposed | |
+| AUTH-043 | security | proposed | |
+| AUTH-044 | security | proposed | |
+| AUTH-045 | security | proposed | |
+
+**AUTH-030 Admin base rules.** Given a user with `admin: true` and no role, when `Ability.new(user)`,
+then `can?(:manage, :all)`, `cannot?(:create, Action)`, `can?(:update, action)` and
+`can?(:destroy, action)` for an existing `Action`, `cannot?(:destroy, user)` (itself) and
+`can?(:destroy, other_user)`.
+
+**AUTH-031 Nobody else gets anything from the base.** Given a non-admin user with no role, when
+`Ability.new(user)`, then it holds 0 rules (`cannot?(:read, User)`, not even its own record); given
+`nil` (no session), `Ability.new(nil)` holds 0 rules and does not raise; every `Abilities::*` and
+`FinalAbilities::*` class still receives the user (or `nil`).
+
+**AUTH-032 Layer order.** When `Ability.new(user)`, then the layers apply in this order, the last
+winning on a conflict: `Abilities::ThecoreAuthCommons`; every other class in `Abilities`, in
+`Abilities.constants(false)` order; the user's role permissions; every class in `FinalAbilities`,
+in name order. Given an admin whose role has `cannot read user`, then `cannot?(:read, User)` and
+still `can?(:read, Role)`. A constant in `Abilities` that is not a class is skipped.
+
+**AUTH-033 Role permissions.** Given a user with several roles, when `Ability.new(user)`, then every
+`Permission` of every role applies once per link, in `permissions.id` order, whatever the order the
+roles were assigned: `can manage user` (lower id) then `cannot destroy user` (higher id) gives
+`cannot?(:destroy, User)` and `can?(:update, User)`; `cannot update role` (lower id) then
+`can manage role` (higher id) gives `can?(:update, Role)`. A change to the rows applies from the
+next `Ability.new` (every request), with no restart.
+
+**AUTH-034 Target names.** Given a permission whose `Target.name` is N, when it is applied, then the
+subject is `N.classify.constantize`, or the Symbol `N` when that raises: `user`, `users` and `User`
+→ `User`; `role_user` → `RoleUser`; `thecore_settings/setting` → `ThecoreSettings::Setting`;
+`all` → `:all`; `dashboard` → `:dashboard`; `nonexistent_thing` → `:nonexistent_thing`. A name
+that is a non-model Ruby constant applies to that constant: `file` → `File` (`can?(:read, :file)`
+false).
+
+**AUTH-035 Predicate and Action names.** Given a permission, when it is applied, then
+`Predicate.name` is called as a method of the `Ability` with the Action name as a Symbol and the
+subject: `can` and `cannot` work; `foo` or `Can` make `Ability.new` raise
+`NoMethodError (undefined method 'foo' for an instance of Ability)` for every user holding that
+role, on every request that builds an Ability. The Action name is used as written: `Read` gives
+`can?(:Read, User)` true and `can?(:read, User)` false.
+
+**AUTH-036 Code reload in development.** Given a development server with reloading on, when the code
+reloads (any file changed), then `Ability` is a fresh class without the concern and its empty
+`initialize` runs: every user, admin included, holds 0 rules until the server restarts (MyApp ACME:
+admin 26 rules before `reload!`, 0 after).
+
+**AUTH-037 Permission rows.** Given a predicate, action and target, when `Permission.create`, then
+predicate, action and target are required, and a second permission with the same three is invalid
+(`Predicate has already been taken`); there is no unique index behind it.
+
+**AUTH-038 Role rows.** When `Role.create(name:)`, then a blank name is invalid and a name equal to an
+existing one in any letter case (`DUP` when `dup` exists) is invalid; the database has a unique
+index on `roles.name` (case-sensitive).
+
+**AUTH-039 Duplicate links.** Given a role already linked to a user, when it is linked again
+(`user.roles << role`), then a second `RoleUser` row is created (2 rows); the same holds for a
+permission linked twice to a role (2 `PermissionRole` rows). Abilities are unchanged by the
+duplicate.
+
+**AUTH-040 Cascades.** When a `Predicate`, `Action` or `Target` is destroyed, then its `Permission`s
+and their `PermissionRole`s are destroyed (destroying the `cannot` predicate removed 4 permissions
+and 3 links); when a `Role` is destroyed, its `RoleUser` and `PermissionRole` rows go and its
+`Permission`s stay; when a `Permission` is destroyed, its `PermissionRole`s go; when a `User` is
+destroyed, its `RoleUser`s go. An admin may destroy `Action` rows (only `create` is refused by this
+gem; thecore_ui_rails_admin's final rules refuse destroy in RailsAdmin).
+
+**AUTH-041 Permission display name.** When `permission.display_name`, then predicate, action and the
+target's plural model name, translated with a titleized fallback, joined by spaces: `Can Update
+Users`, `Can Manage Time Table`, `Cannot Foo Bar All`; in Italian `Può Modificare Utenti`.
+
+**AUTH-042 Role display name.** When `role.display_name`, then `I18n.t(name.parameterize.underscore)`
+with the titleized name as fallback: `Pianificatore Senior` → `Pianificatore Senior`; a name equal
+to a top-level translation namespace returns that namespace: `admin` → a Hash
+(`{settings: {label: "Settings", …}}`, from thecore_settings' locale).
+
+**AUTH-043 Last admin.** Given exactly one user with `admin: true`, when it is saved with
+`admin: false`, then it is invalid: `Administrator? at least one user must be an administrator`.
+
+**AUTH-044 Locking.** Given a user being saved with `locked: true`, then it is refused only when it is
+the last unlocked user of any kind; the only admin can be locked while other unlocked non-admins
+exist (probe: saved), leaving nobody able to administer. The refusal's message key
+`validation.errors.cannot_lock_last_admin` has no translation in this gem's locales (read, not
+probed).
+
+**AUTH-045 Destroying the last admin.** Given exactly one admin, when it is destroyed, then it goes
+(0 admins left): the model doesn't refuse; only the ability (AUTH-030) stops an admin destroying
+itself.
+
+**Open questions**
+1. AUTH-034 `file` → `File`: a Target name that matches a core Ruby constant targets that constant. (a) keep; (b) only constants that are `ActiveRecord::Base` subclasses, else the Symbol; (c) drop the Symbol fallback too (unknown name = rule ignored).
+2. AUTH-035 any Predicate name is `send` to the Ability, and a wrong one breaks every request of that role. (a) keep; (b) `Predicate` validates name in `can` / `cannot`, and the concern skips (and logs) anything else; (c) (b) plus Action names validated lowercase.
+3. AUTH-036 permissions vanish after a code reload in development. (a) bug: include the concern in `config.to_prepare` so every reload gets it; (b) keep (dev only, restart).
+4. AUTH-037 / AUTH-039 no unique indexes on `permissions` (predicate, action, target), `role_users` (role, user), `permission_roles` (role, permission). (a) unique indexes + a dedupe migration (like ui_rails_admin #25); (b) only on the two link tables; (c) keep.
+5. AUTH-040 CLAUDE.md says "Never delete Action records", but this gem only refuses `create`. (a) also `cannot :destroy, Action` here (final for every UI and API); (b) keep, RailsAdmin already refuses; fix CLAUDE.md wording.
+6. AUTH-042 `admin` → Hash. (a) bug: look up under a namespace (e.g. `roles.<name>`) and always return a String; (b) keep, fallback String only when the result isn't a String.
+7. AUTH-044 locking the only admin is allowed. (a) bug: refuse locking the last unlocked admin (and add the missing translation); (b) keep the rule, only add the translation.
+8. AUTH-045 the last admin can be destroyed outside the ability. (a) bug: `before_destroy` refuses the last admin; (b) keep.
 
 ## Final abilities
 
