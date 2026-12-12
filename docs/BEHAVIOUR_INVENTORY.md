@@ -449,9 +449,10 @@ account of any domain got a user and a session.
 
 ## LDAP servers
 
-The `LdapServer` model (`app/models/ldap_server.rb`, table `ldap_servers`), its API concern
-`Api::LdapServer` (`app/models/concerns/api/ldap_server.rb`, `json_attrs`) and RailsAdmin concern
-`RailsAdmin::LdapServer` (`app/models/concerns/rails_admin/ldap_server.rb`); the connection options
+The `LdapServer` model (`app/models/ldap_server.rb`, table `ldap_servers`) and its API concern
+`Api::LdapServer` (`app/models/concerns/api/ldap_server.rb`, `json_attrs`); its RailsAdmin
+configuration moved to thecore_ui_rails_admin in 3.16.0 (#45, ADR 0014 kind A: AUTH-080 deleted, the
+id is not reused); the connection options
 every LDAP caller builds from it (`Ldap::Authenticator`, `import_ldap_users_task`,
 `test_connection`). How a server is used to sign in is in [Local and LDAP sign-in](#local-and-ldap-sign-in).
 Probed in the Dummy app on PostgreSQL (2026-12-12); net-ldap 0.21.0 read. Labs (2026-12-12): one
@@ -469,12 +470,11 @@ Callers outside this gem:
 | AUTH-072 | data integrity | confirmed | `test/ldap_server_fields_test.rb` |
 | AUTH-073 | external integrations | confirmed | `test/ldap_server_fields_test.rb` |
 | AUTH-074 | security | confirmed | existing, not id-named: `test/ldap_server_admin_password_test.rb` |
-| AUTH-075 | host contract | confirmed | existing, not id-named: `test/ldap_server_json_attrs_test.rb` |
+| AUTH-075 | host contract | confirmed | `test/ldap_server_json_attrs_test.rb` |
 | AUTH-076 | external integrations | confirmed | existing, not id-named: `test/ldap_server_test_connection_test.rb` |
 | AUTH-077 | data integrity | confirmed | existing, not id-named: `test/ldap_server_removal_test.rb` |
 | AUTH-078 | security | confirmed | `test/ldap_transport_test.rb` |
 | AUTH-079 | security | confirmed | `test/ldap_server_encryption_test.rb` |
-| AUTH-080 | host contract | disputed: [#45](https://github.com/gabrieletassoni/thecore_auth_commons/issues/45) | |
 
 **AUTH-072 Fields.** When an `LdapServer` is validated, then `host` and `base_dn` are required
 (`Host can't be blank`, `Base DN can't be blank`), the port is an integer from 1 to 65535, the
@@ -529,13 +529,6 @@ password encrypted with another key (`SECRET_KEY_BASE` changed) is never raised:
 read (has SECRET_KEY_BASE changed?): type it again`, sign-in and import skip the server with a
 warning. Fixed in 3.16.0 ([#46](https://github.com/gabrieletassoni/thecore_auth_commons/issues/46),
 brought forward from release/4 by the maintainer): before it the password was stored in clear.
-
-**AUTH-080 RailsAdmin configuration.** *Today*: Given RailsAdmin is loaded, when the model loads, then it is
-listed under the Settings label with the `fa fa-passport` icon and `admin_password` is a
-`:password` field (shown empty in the edit form; a blank submit keeps the stored value). The guard
-`respond_to?(:rails_admin)` is kind A (Optional integrations): the move to thecore_ui_rails_admin
-planned for its Phase A has not happened.
-*Intended* (maintainer, 2026-12-12, [#45](https://github.com/gabrieletassoni/thecore_auth_commons/issues/45), pair of [thecore_ui_rails_admin#41](https://github.com/gabrieletassoni/thecore_ui_rails_admin/issues/41)): the configuration moves to thecore_ui_rails_admin; this entry is deleted with the code (id not reused).
 
 ## LDAP user import
 
@@ -832,7 +825,6 @@ standard adoption (thecore_auth_commons#12, 2026-12-06) per thecore ADR 0014.
 
 | guard | seam | kind | action |
 | --- | --- | --- | --- |
-| `app/models/concerns/rails_admin/ldap_server.rb:7` `respond_to?(:rails_admin)` | LDAP servers | A | moves to thecore_ui_rails_admin (navigation label and icon, write-only `admin_password` as a `:password` field), released as a pair: not done in its Phase A (#23), now #45 here + thecore_ui_rails_admin#41 (2026-12-12) |
 | `app/models/ldap_server.rb:38` `defined?(super)` in `ransackable_attributes` (Ransack, brought by model_driven_api) | LDAP servers | A (proposed) | the "`admin_password` is not ransackable" half belongs where Ransack is loaded: model_driven_api's Phase A (model_driven_api#9) decides between moving it there and a kind B hook; until then the guard stays (security behaviour, not deleted) |
 | `config/initializers/after_initialize.rb:7` `Ability` (unguarded: the host must define it) | Authorization | C | host contract: the host's `Ability` class, into which `ThecoreAuthCommonsCanCanCanConcern` is included; the Dummy app's `test/dummy/app/models/ability.rb` |
 | `config/initializers/concern_cancancan.rb` `thecore_permission_subject`: `name.classify.safe_constantize`, kept only when an `ActiveRecord::Base` subclass | Authorization | C | host contract: `Target` rows name the host's models (seeded from `ApplicationRecord.subclasses`), else the rule applies to the symbol; both cases in AUTH-034 (`test/abilities_test.rb`) |

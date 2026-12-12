@@ -21,7 +21,6 @@ app/
     ldap_server.rb                  # LDAP server config; destroy turns its users into local users
     otp_challenge.rb                # Email OTP challenge: digest only, eligibility rule from the host, request limit (#13)
     concerns/api/ldap_server.rb     # model_driven_api JSON attrs for LdapServer
-    concerns/rails_admin/ldap_server.rb
     concerns/endpoints/ldap_server.rb
   services/ldap/
     authenticator.rb                # Tries each LdapServer in priority order; calls align_user on success

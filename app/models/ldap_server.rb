@@ -4,7 +4,6 @@ class LdapServer < ApplicationRecord
 
   # Associations
   include Api::LdapServer
-  include RailsAdmin::LdapServer
 
   # Validations
   validates :host, presence: true
