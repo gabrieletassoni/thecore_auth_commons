@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.16.2] - 2026-12-12
+
+### Fixed
+- **The LDAP admin password stays readable in production** (AUTH-079): 3.16.1 derived its key through `Rails.application.key_generator`, which did not give the same key in the migration that encrypted the stored password and in the running server (Labs, mytask3dev-imas: "can't be read"). The key is now derived explicitly from `SECRET_KEY_BASE` (PBKDF2-SHA256, 1000 iterations): exactly the key that migration used, so passwords it encrypted become readable again without any repair. **Hosts: take 3.16.2.**
+
 ## [3.16.1] - 2026-12-12
 
 ### Fixed
