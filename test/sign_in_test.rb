@@ -1,30 +1,19 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require_relative 'support/fake_ldap'
 
 # Seam "Local and LDAP sign-in": POST /users/sign_in (AUTH-046..061). LDAP answers come from a
 # stubbed Ldap::Authenticator#auth_on_single_server (no LDAP server in CI), except where a real
 # unreachable address is the point.
 class SignInTest < ActionDispatch::IntegrationTest
+  include FakeLdap
+
   PASSWORD = 'Local-Pass-123!'
 
-  LDAP_PASSWORD = 'Ldap-Pass-1!'
-
-  # The directory: a server named ldap.good answers the entries in DIRECTORY for LDAP_PASSWORD;
-  # any other server is contacted for real.
-  module FakeDirectory
-    mattr_accessor :entries, default: {}
-
-    def auth_on_single_server(server)
-      return super unless server.host == 'ldap.good'
-
-      entry = FakeDirectory.entries[email]
-      entry if entry && password == LDAP_PASSWORD
-    end
-  end
-  Ldap::Authenticator.prepend(FakeDirectory)
-
   setup do
+    FakeNetLdap.entries = []
+    FakeNetLdap.filters = []
     @mario = User.create!(email: 'mario@example.com', password: PASSWORD, password_confirmation: PASSWORD)
     FakeDirectory.entries = {}
   end
@@ -82,23 +71,56 @@ class SignInTest < ActionDispatch::IntegrationTest
     assert_equal ['mario@example.com'], User.where('lower(email) = ?', 'mario@example.com').pluck(:email)
   end
 
+  test 'AUTH-046 the right local password signs in, email in any case and with spaces' do
+    post '/users/sign_in', params: { user: { email: ' MARIO@Example.com ', password: PASSWORD, remember_me: '1' } }
+
+    assert_redirected_to '/'
+    assert_equal 'Signed in successfully.', flash[:notice]
+    assert_equal 1, @mario.reload.sign_in_count
+    assert cookies['remember_user_token'].present?
+  end
+
+  test 'AUTH-047 wrong, blank, unknown or locked: 401 and the same words' do
+    locked = User.create!(email: 'locked@example.com', password: PASSWORD, password_confirmation: PASSWORD,
+                          locked: true)
+    [['mario@example.com', 'Wrong-Pass-1!'], ['mario@example.com', ''], ['nobody@example.com', PASSWORD],
+     [locked.email, PASSWORD]].each do |email, password|
+      sign_in(email, password)
+
+      assert_response :unauthorized
+      assert_equal 'Invalid credentials or password.', flash[:alert]
+    end
+  end
+
+  test 'AUTH-049 LDAP binds as admin, searches the auth field and binds as the entry with the password' do
+    server = ldap_server('ldap.fake', priority: 1)
+    FakeNetLdap.entries = [entry('luigi@example.com')]
+
+    sign_in('luigi@example.com', LDAP_PASSWORD)
+
+    assert_redirected_to '/'
+    assert_equal [['dc=example,dc=com', '(mail=luigi@example.com)']], FakeNetLdap.filters
+    assert_equal "ldap #{server.id}", User.find_by(email: 'luigi@example.com').auth_source
+  end
+
+  test 'AUTH-049 a wrong LDAP password, or a blank one, signs nobody in' do
+    ldap_server('ldap.fake', priority: 1)
+    FakeNetLdap.entries = [entry('luigi@example.com')]
+
+    sign_in('luigi@example.com', 'Wrong-Pass-1!')
+    assert_response :unauthorized
+    FakeNetLdap.filters = []
+    sign_in('luigi@example.com', '')
+
+    assert_response :unauthorized
+    assert_empty FakeNetLdap.filters, 'a blank password never reaches LDAP'
+    assert_not User.exists?(email: 'luigi@example.com')
+  end
+
   private
 
   def sign_in(email, password)
     post '/users/sign_in', params: { user: { email: email, password: password } }
-  end
-
-  def ldap_server(host, priority:, port: 389)
-    LdapServer.create!(host: host, port: port, priority: priority, base_dn: 'dc=example,dc=com',
-                       admin_user: 'cn=admin', admin_password: 's3cret', auth_field: 'mail')
-  end
-
-  def entry(email, groups: [], **attributes)
-    Net::LDAP::Entry.new("cn=#{email},dc=example,dc=com").tap do |e|
-      e[:mail] = [email]
-      e[:memberOf] = groups
-      attributes.each { |key, value| e[key] = Array(value) }
-    end
   end
 
   def capture_log(level = :info)
