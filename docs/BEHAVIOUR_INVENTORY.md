@@ -238,7 +238,7 @@ Callers outside this gem:
 | AUTH-058 | data integrity | confirmed | |
 | AUTH-059 | security | confirmed | |
 | AUTH-060 | host contract | confirmed | |
-| AUTH-061 | security | disputed: [#37](https://github.com/gabrieletassoni/thecore_auth_commons/issues/37) | |
+| AUTH-061 | security | confirmed | `test/sign_in_test.rb` |
 
 **AUTH-046 Local sign-in.** Given a user `mario@example.com` with password `Local-Pass-123!`, when
 `POST /users/sign_in` with that email (also as ` MARIO@Example.com `, with the host's Devise keys) and
@@ -321,10 +321,11 @@ idle longer, then Devise's timeoutable ends it (`User.timeout_in` 31 minutes).
 **AUTH-060 `User#authenticate`.** When `user.authenticate(password)`, then the user for the right
 password, `nil` otherwise (model_driven_api's API login).
 
-**AUTH-061 LDAP logging.** *Today*: When LDAP is tried, then the debug log prints `server.inspect`, which
-includes `admin_password` in clear (true in the Dummy app and in MyTask IMAS, both filtering
-`passw`), and the info log prints the email of every LDAP attempt.
-*Intended* (maintainer, 2026-12-12, [#37](https://github.com/gabrieletassoni/thecore_auth_commons/issues/37)): servers logged by id, host and port only, never the object; no email in the LDAP log lines.
+**AUTH-061 LDAP logging.** When LDAP is tried, then every log line names a server as
+`LDAP server <id> (<host>:<port>)` (`LdapServer#log_name`) and carries neither the admin or user
+password nor the email; `LdapServer#inspect` shows `admin_password` as `[FILTERED]`. Fixed in 3.16.0
+([#37](https://github.com/gabrieletassoni/thecore_auth_commons/issues/37)): before it the debug log
+printed `server.inspect` with `admin_password` in clear, and the email of every attempt.
 
 ## OAuth sign-in
 
