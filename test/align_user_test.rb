@@ -18,6 +18,13 @@ class AlignUserTest < ActiveSupport::TestCase
     assert_equal 1, Role.where('lower(name) = ?', 'planner').count
   end
 
+  test 'AUTH-056 a blank email gives no user' do
+    ['', '  ', nil].each do |email|
+      assert_nil ThecoreAuthCommons.align_user(email, entry('x@example.com'), @server)
+    end
+    assert_not User.exists?(email: '')
+  end
+
   private
 
   def entry(email, groups: [], **attributes)

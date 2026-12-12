@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Fixed
+- `align_user` never saves a user with a blank email, and a blank email never reaches LDAP (#36, AUTH-056).
+- One message per password confirmation error instead of two (#36, AUTH-057).
 - An LDAP group whose name differs from an existing role only in letter case links that role instead of failing the sign-in with a 500 (#35, AUTH-055).
 - LDAP sign-in and import strip and downcase the email and find the user in any letter case, so `Luigi@Example.com` no longer creates a second user; the migration `MergeCaseDuplicateUsers` merges existing copies into the oldest user (admin flag, roles, every foreign-key reference), leaving and reporting any copy a unique index won't let it move (none on the Labs databases, 2026-12-12) (#33, AUTH-052).
 - **Security**: the LDAP sign-in log no longer prints the LDAP admin password (debug level) nor the user's email: servers are named `LDAP server <id> (<host>:<port>)` and `LdapServer#inspect` filters `admin_password` (#37, AUTH-061).

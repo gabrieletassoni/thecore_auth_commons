@@ -47,7 +47,7 @@ module Ldap
     end
 
     def authenticate
-      return nil if @password.blank?
+      return nil if @password.blank? || @email.blank?
 
       LdapServer.all.each do |server|
         entry = auth_on_single_server(server)

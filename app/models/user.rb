@@ -76,8 +76,12 @@ class User < ApplicationRecord
     throw :abort
   end
 
-  # Validation callback: lifecycle, not API (host Odoo #6314).
+  # Validation callback: lifecycle, not API (host Odoo #6314). It speaks only where nothing else
+  # does: Rails reports a different confirmation, the create-time presence check a missing one, so
+  # here only a password changed on an existing user without any confirmation (AUTH-057).
   def check_password_and_confirmation_equal
-    errors.add(:password, I18n.t("validation.errors.password_and_confirm_must_be_the_same")) unless password == password_confirmation
+    return if password.nil? || !password_confirmation.nil? || new_record?
+
+    errors.add(:password, I18n.t("validation.errors.password_and_confirm_must_be_the_same"))
   end
 end

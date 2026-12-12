@@ -233,8 +233,8 @@ Callers outside this gem:
 | AUTH-053 | host contract | confirmed | |
 | AUTH-054 | security | disputed: [#34](https://github.com/gabrieletassoni/thecore_auth_commons/issues/34) | |
 | AUTH-055 | external integrations | confirmed | `test/align_user_test.rb` |
-| AUTH-056 | data integrity | disputed: [#36](https://github.com/gabrieletassoni/thecore_auth_commons/issues/36) | |
-| AUTH-057 | security | disputed: [#36](https://github.com/gabrieletassoni/thecore_auth_commons/issues/36) | existing, not id-named: `test/user_password_confirmation_test.rb` |
+| AUTH-056 | data integrity | confirmed | `test/align_user_test.rb` |
+| AUTH-057 | security | confirmed | `test/user_password_confirmation_test.rb` |
 | AUTH-058 | data integrity | confirmed | |
 | AUTH-059 | security | confirmed | |
 | AUTH-060 | host contract | confirmed | |
@@ -302,18 +302,21 @@ creates no Role. Fixed in 3.16.0
 ([#35](https://github.com/gabrieletassoni/thecore_auth_commons/issues/35)): before it the exact-name
 lookup built an invalid Role and the link raised `ActiveRecord::NotNullViolation` (LDAP sign-in `500`).
 
-**AUTH-056 Blank email.** *Today*: When `align_user("", entry, server)`, then a user with email `""` is saved
-(validations skipped).
-*Intended* (maintainer, 2026-12-12, [#36](https://github.com/gabrieletassoni/thecore_auth_commons/issues/36)): a blank email is refused (nil, no user).
+**AUTH-056 Blank email.** When `align_user` gets a blank email (`""`, spaces, `nil`), then it returns
+`nil` and creates no user; a blank email never reaches LDAP at sign-in. Fixed in 3.16.0
+([#36](https://github.com/gabrieletassoni/thecore_auth_commons/issues/36)): before it a user with
+email `""` was saved (validations skipped).
 
-**AUTH-057 Password rules.** *Today*: When a `User` is validated, then a password is refused shorter than
+**AUTH-057 Password rules.** When a `User` is validated, then a password is refused shorter than
 `MIN_PASSWORD_LENGTH` (default 8) or longer than 128 (`Password is too short (minimum is 8
 characters)`), or, when not blank, without an uppercase letter, a lowercase letter, a digit and
 another character (`Password must contain at least one uppercase letter, one lowercase letter, one
-number and one special character`; `Abcdef1!` passes); on create, a confirmation is required; a
-different or missing confirmation gives two messages (`Confirm Password doesn't match Password` or
-`Confirm Password can't be blank`, and `Password passwords must match`).
-*Intended* (maintainer, 2026-12-12, [#36](https://github.com/gabrieletassoni/thecore_auth_commons/issues/36)): one message per confirmation error; the rest as written.
+number and one special character`; `Abcdef1!` passes); each confirmation error gives one message: a
+different confirmation `Confirm Password doesn't match Password`, a missing one on create `Confirm
+Password can't be blank`, a password changed on an existing user without confirmation `Password
+passwords must match`. Fixed in 3.16.0
+([#36](https://github.com/gabrieletassoni/thecore_auth_commons/issues/36)): before it a different or
+missing confirmation gave two messages (the second `Password passwords must match`).
 
 **AUTH-058 Email rules.** When a `User` is validated, then the email is required, unique in any case
 (`MARIO@example.com` → `has already been taken`, stored lowercased by the host's Devise keys) and
