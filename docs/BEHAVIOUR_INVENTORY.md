@@ -83,7 +83,7 @@ Callers outside this gem:
 | AUTH-039 | data integrity | confirmed | `test/permission_links_test.rb` |
 | AUTH-040 | data integrity | confirmed | `test/abilities_test.rb`, `test/permission_links_test.rb` |
 | AUTH-041 | other | confirmed | |
-| AUTH-042 | other | disputed: [#27](https://github.com/gabrieletassoni/thecore_auth_commons/issues/27) | |
+| AUTH-042 | other | confirmed | `test/role_test.rb` |
 | AUTH-043 | security | confirmed | `test/user_admin_test.rb` |
 | AUTH-044 | security | disputed: [#28](https://github.com/gabrieletassoni/thecore_auth_commons/issues/28) | |
 | AUTH-045 | security | disputed: [#29](https://github.com/gabrieletassoni/thecore_auth_commons/issues/29) | |
@@ -170,11 +170,13 @@ destroy `Action` rows outside RailsAdmin (only `create` was refused, and only fo
 target's plural model name, translated with a titleized fallback, joined by spaces: `Can Update
 Users`, `Can Manage Time Table`, `Cannot Foo Bar All`; in Italian `Può Modificare Utenti`.
 
-**AUTH-042 Role display name.** *Today*: When `role.display_name`, then `I18n.t(name.parameterize.underscore)`
-with the titleized name as fallback: `Pianificatore Senior` → `Pianificatore Senior`; a name equal
-to a top-level translation namespace returns that namespace: `admin` → a Hash
-(`{settings: {label: "Settings", …}}`, from thecore_settings' locale).
-*Intended* (maintainer, 2026-12-12, [#27](https://github.com/gabrieletassoni/thecore_auth_commons/issues/27)): the key is `roles.<name.parameterize.underscore>`, fallback the titleized name, always a String.
+**AUTH-042 Role display name.** When `role.display_name`, then the translation
+`roles.<name.parameterize.underscore>`, else the legacy top-level key of that name when it is a
+String (deprecated), else the titleized name; always a String: `Pianificatore` with
+`roles.pianificatore: Planner` → `Planner`; `Pianificatore Senior` → `Pianificatore Senior`;
+`admin` → `Admin`. Fixed in 3.16.0
+([#27](https://github.com/gabrieletassoni/thecore_auth_commons/issues/27)): before it only the
+top-level key was read, and a name equal to a translation namespace returned it (`admin` → a Hash).
 
 **AUTH-043 Last admin.** Given exactly one user with `admin: true`, when it is saved with
 `admin: false`, then it is invalid: `Administrator? at least one user must be an administrator`.
