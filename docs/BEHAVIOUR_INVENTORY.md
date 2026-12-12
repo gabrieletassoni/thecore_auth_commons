@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -307,6 +307,93 @@ password, `nil` otherwise (model_driven_api's API login).
 includes `admin_password` in clear (true in the Dummy app and in MyTask IMAS, both filtering
 `passw`), and the info log prints the email of every LDAP attempt.
 *Intended* (maintainer, 2026-12-12, [#37](https://github.com/gabrieletassoni/thecore_auth_commons/issues/37)): servers logged by id, host and port only, never the object; no email in the LDAP log lines.
+
+## OAuth sign-in
+
+Sign-in through Microsoft Entra ID or Google. `config/initializers/omniauth.rb` (providers, each only
+when its env vars are set), `User`'s `:omniauthable` with `omniauth_providers`,
+`Users::OmniauthCallbacksController` (`app/controllers/users/omniauth_callbacks_controller.rb`),
+`ThecoreAuthCommons.check_user`, `oauth_vars?`, `entra_id_vars?`, `google_oauth2_vars?`
+(`lib/thecore_auth_commons.rb`). The locked-user case is covered by
+`test/locked_user_web_login_test.rb`, `check_user` by `test/check_user_test.rb`, the POST-only
+request phase by `test/omniauth_request_methods_test.rb` (GitHub #9). Probed in the Dummy app on
+PostgreSQL (2026-12-12) through its `test_oauth/google` route with `request.env["omniauth.auth"]`
+stubbed; the provider strategies are read only (omniauth-entra-id 3.1.1, omniauth-google-oauth2).
+No Labs backend has OAuth configured and none has an OAuth user (2026-12-12); customer
+installations not checked.
+
+Callers outside this gem:
+- thecore_ui_commons `config/routes.rb`: `omniauth_callbacks: "users/omniauth_callbacks"` in
+  `devise_for :users` only when `oauth_vars?`;
+- model_driven_api `Api::V2::Auth::OauthController` (API OAuth: `check_user(info.email, …)`) and its
+  routes, drawn only when `oauth_vars?`;
+- Devise's `devise/shared/_links` "Sign in with …" (`button_to`, a POST with the CSRF token);
+  omniauth-rails_csrf_protection comes from thecore_ui_commons;
+- `LoginFailureThrottle` (this gem) counts failed callbacks on `/users/auth/:provider/callback`.
+
+| id | risk | status | test |
+| --- | --- | --- | --- |
+| AUTH-062 | host contract | proposed | |
+| AUTH-063 | security | proposed | existing, not id-named: `test/omniauth_request_methods_test.rb` |
+| AUTH-064 | security | proposed | existing, not id-named: `test/check_user_test.rb` |
+| AUTH-065 | security | proposed | existing, not id-named: `test/check_user_test.rb` |
+| AUTH-066 | host contract | proposed | |
+| AUTH-067 | other | proposed | existing, not id-named: `test/check_user_test.rb` |
+| AUTH-068 | security | proposed | existing, not id-named: `test/locked_user_web_login_test.rb` |
+| AUTH-069 | security | proposed | |
+| AUTH-070 | security | proposed | |
+| AUTH-071 | security | proposed | |
+
+**AUTH-062 Providers from the environment.** Given `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` and
+`ENTRA_TENANT_ID` all present, then the `entra_id` strategy is registered as `microsoft` (scope
+`openid profile email User.Read`, the tenant's endpoints); given `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET`, the `google_oauth2` strategy as `google` (scope `email,profile`, prompt
+`select_account`, access `online`). With neither, `User.omniauth_providers` is `[]`,
+`oauth_vars?` is false and no callback route exists. The env is read at boot.
+
+**AUTH-063 Request phase.** When the browser starts a provider sign-in at `/users/auth/:provider`,
+then only a POST with the session's authenticity token redirects to the provider; a GET doesn't
+start it, a POST without the token is refused, and GET is not silenced in `allowed_request_methods`.
+
+**AUTH-064 Callback, new user.** Given the provider answers an email (Google: only a verified one;
+Entra ID: its `email` claim), when the callback runs, then `check_user` strips and downcases it
+(` Stranger@Gmail.COM ` is the same user as `stranger@gmail.com`) and, when no user has it, creates
+one with a `generate_secure_password` password, `auth_source` `google` or `entra_id`, no admin and
+no role; every other scope is signed out, the user is signed in, `302` to the host's
+`after_sign_in_path_for`, flash `Successfully authenticated from Google account.`
+
+**AUTH-065 Callback, existing user.** Given a user with that email, when the callback runs, then only
+the host's `name`/`surname` change (when the host has them); password, `admin` and `auth_source`
+(`local` for a local user) stay; an admin stays admin and is signed in.
+
+**AUTH-066 Name and surname keys.** When the callback reads the provider's info, then name is
+`given_name`, else `first_name`, else `name`; surname is `family_name`, else `last_name`, else
+`surname`. (Read, not probed: the Dummy `users` table has no such columns.)
+
+**AUTH-067 Refusal.** Given a blank or missing email, or one the `User` validations refuse
+(`not-an-email`), when the callback runs, then nobody is signed in, `302` to the sign-in form,
+flash `Could not authenticate you from Google because "not-an-email is not authorized.".`
+(the email, or nothing, is shown; the reason is English in every locale).
+
+**AUTH-068 Locked user.** Given a locked user, when the callback authenticates them, then `302` to the
+sign-in form, flash `Invalid credentials or password.`, nobody signed in.
+
+**AUTH-069 Logging.** When the callback runs, then the info log prints the provider's info
+(`auth.info.inspect`) and `uid`, email, name and surname.
+
+**AUTH-070 Entra ID identity.** When Entra ID answers, then the user is matched by the `email` claim
+only (not by the tenant and object ids the strategy gives as `uid`), and `ENTRA_TENANT_ID` may be
+any value the strategy accepts, `common` or `organizations` included (multi-tenant).
+
+**AUTH-071 Open registration.** Given Google is configured, when any Google account (any domain)
+completes the callback, then a user is created and signed in; with no role it holds no ability
+(AUTH-031), but it exists, appears in the users list and has a session.
+
+**Open questions**
+1. AUTH-071 any Google (or Entra tenant) account gets a user and a session. (a) keep: the admin assigns roles; (b) allow-list of email domains from an env var (e.g. `OAUTH_ALLOWED_DOMAINS`), others refused like AUTH-067; (c) only existing users sign in through OAuth, nobody is created.
+2. AUTH-070 matching by the Entra `email` claim (Microsoft advises against it). (a) refuse multi-tenant values of `ENTRA_TENANT_ID` (`common`, `organizations`, `consumers`) at boot, keep email matching; (b) store `uid` on the user at the first link and match by it afterwards; (c) keep.
+3. AUTH-069 personal data in the log. (a) as #37: log provider and outcome only, no email, name or info; (b) keep.
+4. AUTH-067 the refusal shows the email and an English reason. (a) a translated generic message (en, it), no email; (b) keep.
 
 ## Final abilities
 
