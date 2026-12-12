@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- An unreachable LDAP server is skipped (warning with its id, host and port) and the next one tried, instead of a 500 on every failed sign-in, web and API (#32, AUTH-050).
 - A sign-in form without `user` fields answers like a wrong password (401) instead of 500 (#31, AUTH-048).
 - The last unlocked admin can't be locked (until now the only admin could be, while non-admins were unlocked), with an en/it message; the unused `cannot_unlock_last_admin` key is now `cannot_lock_last_admin` (#28, AUTH-044).
 - The last admin can't be destroyed (#29, AUTH-045).

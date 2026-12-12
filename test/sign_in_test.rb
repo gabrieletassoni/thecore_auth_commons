@@ -8,9 +8,28 @@ require 'test_helper'
 class SignInTest < ActionDispatch::IntegrationTest
   PASSWORD = 'Local-Pass-123!'
 
+  LDAP_PASSWORD = 'Ldap-Pass-1!'
+
+  # The directory: a server named ldap.good answers the entries in DIRECTORY for LDAP_PASSWORD;
+  # any other server is contacted for real.
+  module FakeDirectory
+    mattr_accessor :entries, default: {}
+
+    def auth_on_single_server(server)
+      return super unless server.host == 'ldap.good'
+
+      entry = FakeDirectory.entries[email]
+      entry if entry && password == LDAP_PASSWORD
+    end
+  end
+  Ldap::Authenticator.prepend(FakeDirectory)
+
   setup do
     @mario = User.create!(email: 'mario@example.com', password: PASSWORD, password_confirmation: PASSWORD)
+    FakeDirectory.entries = {}
   end
+
+  teardown { FakeDirectory.entries = {} }
 
   test 'AUTH-048 a sign-in form without user fields is refused like a wrong password' do
     [{ foo: 1 }, { user: 'x' }].each do |params|
@@ -19,5 +38,53 @@ class SignInTest < ActionDispatch::IntegrationTest
       assert_response :unauthorized
       assert_equal 'Invalid credentials or password.', flash[:alert]
     end
+  end
+
+  test 'AUTH-050 an unreachable LDAP server is logged and skipped, the next one signs the user in' do
+    unreachable = ldap_server('127.0.0.1', priority: 1, port: 1)
+    ldap_server('ldap.good', priority: 2)
+    FakeDirectory.entries['luigi@example.com'] = entry('luigi@example.com')
+    log = capture_log { sign_in('luigi@example.com', LDAP_PASSWORD) }
+
+    assert_redirected_to '/'
+    assert User.exists?(email: 'luigi@example.com')
+    assert_match(/LDAP server #{unreachable.id} \(127\.0\.0\.1:1\) unreachable: /, log)
+  end
+
+  test 'AUTH-050 with only an unreachable LDAP server a wrong password gets 401' do
+    ldap_server('127.0.0.1', priority: 1, port: 1)
+
+    sign_in('mario@example.com', 'Wrong-Pass-1!')
+
+    assert_response :unauthorized
+  end
+
+  private
+
+  def sign_in(email, password)
+    post '/users/sign_in', params: { user: { email: email, password: password } }
+  end
+
+  def ldap_server(host, priority:, port: 389)
+    LdapServer.create!(host: host, port: port, priority: priority, base_dn: 'dc=example,dc=com',
+                       admin_user: 'cn=admin', admin_password: 's3cret', auth_field: 'mail')
+  end
+
+  def entry(email, groups: [], **attributes)
+    Net::LDAP::Entry.new("cn=#{email},dc=example,dc=com").tap do |e|
+      e[:mail] = [email]
+      e[:memberOf] = groups
+      attributes.each { |key, value| e[key] = Array(value) }
+    end
+  end
+
+  def capture_log
+    log = StringIO.new
+    original = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(log)
+    yield
+    log.string
+  ensure
+    Rails.logger = original
   end
 end
