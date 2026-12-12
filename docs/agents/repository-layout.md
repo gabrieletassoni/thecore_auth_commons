@@ -27,7 +27,8 @@ app/
     authenticator.rb                # Tries each LdapServer in priority order; calls align_user on success
 config/initializers/
   abilities.rb                      # Abilities::ThecoreAuthCommons — hardcoded base rules
-  concern_cancancan.rb              # ThecoreAuthCommonsCanCanCanConcern — injects DB permissions into Ability
+  final_abilities.rb                # FinalAbilities — empty module; engines' classes there are merged last (AUTH-029)
+  concern_cancancan.rb              # ThecoreAuthCommonsCanCanCanConcern — Abilities::*, DB permissions, then FinalAbilities::* into Ability
   after_initialize.rb               # Includes ThecoreAuthCommonsCanCanCanConcern into Ability at boot
   omniauth.rb                       # Registers Entra ID / Google providers when env vars present
 lib/

@@ -26,7 +26,7 @@ Rails engine that provides authentication (Devise: local, LDAP, OAuth2) and data
 
 ## Key conventions
 
-- **can + can is always additive**: only an explicit `cannot` revokes a grant; DB permissions apply in `permission.id` order, never role-assignment order (`docs/agents/authorization.md`). The host app's `Ability` class must exist; this engine does not define it.
+- **can + can is always additive**: only an explicit `cannot` revokes a grant; DB permissions apply in `permission.id` order, never role-assignment order (`docs/agents/authorization.md`). The host app's `Ability` class must exist; this engine does not define it. Rules no role permission may lift go in a `FinalAbilities::*` class (merged last, AUTH-029); rules a role may override stay in `Abilities::*`.
 - **Adding a new permission at runtime**: create `Permission` (predicate + action + target), create `PermissionRole` linking it to a `Role`, assign the `Role` to the `User`. Takes effect on next request (Ability is instantiated per-request).
 - **Never delete Action records**: `Abilities::ThecoreAuthCommons` explicitly prevents `create Action` to guard vocabulary integrity.
 - **`align_user` saves with `validate: false`**: intentional — LDAP-sourced users may lack fields required by the host app's validations (e.g. `name`, `surname`). Do not change this without checking host-app model constraints.
