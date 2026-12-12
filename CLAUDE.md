@@ -57,6 +57,7 @@ Rails engine that provides authentication (Devise: local, LDAP, OAuth2) and data
 
 - **Update this CLAUDE.md, or the `docs/agents/` file it points to,** when adding models, changing the auth flow, adding OAuth providers, or modifying permission resolution logic.
 - **Update README.md** when environment variables, setup steps, or user-facing behaviour change.
+- **Update the user guide** [`docs/AUTHENTICATION.md` on gabrieletassoni/thecore](https://github.com/gabrieletassoni/thecore/blob/master/docs/AUTHENTICATION.md) in the same piece of work whenever a sign-in method, an environment variable, or any behaviour it describes is added, changed or removed (push to thecore `master`, `docs: …`): every variable with its default, effect and when it is read; rewrite its **Changing** notes when their ticket lands.
 - The engine has no host-specific logic. Keep it generic; host-app customization belongs in `config/initializers/` of the host app.
 
 ## Agent skills

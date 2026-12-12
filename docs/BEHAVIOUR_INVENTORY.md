@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -543,12 +543,12 @@ model_driven_api's API login answers 401 on a refusal, which this counts.
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-087 | security | proposed | existing, not id-named: `test/login_failure_throttle_test.rb` |
-| AUTH-088 | security | proposed | existing, not id-named: `test/login_failure_throttle_test.rb` |
-| AUTH-089 | security | proposed | existing, not id-named: `test/login_failure_throttle_test.rb` |
-| AUTH-090 | host contract | proposed | existing, not id-named: `test/login_failure_throttle_test.rb` |
-| AUTH-091 | security | proposed | |
-| AUTH-092 | other | proposed | |
+| AUTH-087 | security | confirmed | existing, not id-named: `test/login_failure_throttle_test.rb` |
+| AUTH-088 | security | confirmed | existing, not id-named: `test/login_failure_throttle_test.rb` |
+| AUTH-089 | security | confirmed | existing, not id-named: `test/login_failure_throttle_test.rb` |
+| AUTH-090 | host contract | confirmed | existing, not id-named: `test/login_failure_throttle_test.rb` |
+| AUTH-091 | security | disputed: [#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53) | |
+| AUTH-092 | other | disputed: [#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53) | |
 
 **AUTH-087 What counts.** When a request is `POST /users/sign_in`, `POST /api/v<N>/authenticate`
 (optionally `.json`, trailing slash) or any method on `/users/auth/<provider>/callback`, then a
@@ -575,16 +575,14 @@ under concurrent first requests (all failures of concurrent requests counted), k
 `THECORE_LOGIN_THROTTLE_REDIS_URL` ignored). In the test environment nothing is counted unless a
 test sets `LoginFailureThrottle.store`.
 
-**AUTH-091 Paths not watched.** Given OAuth configured for the API, or an installation with
+**AUTH-091 Paths not watched.** *Today*: Given OAuth configured for the API, or an installation with
 `RAILS_RELATIVE_URL_ROOT` other than `/` (the routes are drawn under it), then failures on
 model_driven_api's `/auth/<provider>/callback` and `/api/v2/auth/<provider>/callback`, and on
 `/<root>/users/sign_in` or `/<root>/api/v<N>/authenticate`, are never counted nor limited.
+*Intended* (maintainer, 2026-12-12, [#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53)): model_driven_api's OAuth callbacks are watched too, and every watched path matches after the `RAILS_RELATIVE_URL_ROOT` prefix.
 
-**AUTH-092 Language.** When the limit answers, then the message is English in every locale.
-
-**Open questions**
-1. AUTH-091 paths outside the watch list. (a) bug: also watch model_driven_api's OAuth callbacks and match every path after the `RAILS_RELATIVE_URL_ROOT` prefix; (b) only the API OAuth callbacks (no installation uses a prefix today); (c) keep.
-2. AUTH-092 English-only message. (a) translated (en, it) with the request's locale; (b) keep.
+**AUTH-092 Language.** *Today*: When the limit answers, then the message is English in every locale.
+*Intended* (maintainer, 2026-12-12, [#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53)): translated (en, it) in the request's locale.
 
 ## Final abilities
 
