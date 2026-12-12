@@ -168,7 +168,8 @@ module ThecoreAuthCommons
       # Se il gruppo è un admin, assegna il ruolo admin
       is_admin = true if ["Administrators", "Domain Admins", "Schema Admins", "Enterprise Admins", "admins", "administrators"].include?(group_name)
 
-      role = Role.find_or_create_by(name: group_name)
+      # Role names are unique in any letter case: Planner links the existing planner (AUTH-055)
+      role = Role.where("lower(name) = ?", group_name.downcase).order(:id).first || Role.create!(name: group_name)
       user.roles << role unless user.roles.include?(role)
     end
 
