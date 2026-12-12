@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -333,16 +333,16 @@ Callers outside this gem:
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-062 | host contract | proposed | |
-| AUTH-063 | security | proposed | existing, not id-named: `test/omniauth_request_methods_test.rb` |
-| AUTH-064 | security | proposed | existing, not id-named: `test/check_user_test.rb` |
-| AUTH-065 | security | proposed | existing, not id-named: `test/check_user_test.rb` |
-| AUTH-066 | host contract | proposed | |
-| AUTH-067 | other | proposed | existing, not id-named: `test/check_user_test.rb` |
-| AUTH-068 | security | proposed | existing, not id-named: `test/locked_user_web_login_test.rb` |
-| AUTH-069 | security | proposed | |
-| AUTH-070 | security | proposed | |
-| AUTH-071 | security | proposed | |
+| AUTH-062 | host contract | confirmed | |
+| AUTH-063 | security | confirmed | existing, not id-named: `test/omniauth_request_methods_test.rb` |
+| AUTH-064 | security | confirmed | existing, not id-named: `test/check_user_test.rb` |
+| AUTH-065 | security | confirmed | existing, not id-named: `test/check_user_test.rb` |
+| AUTH-066 | host contract | confirmed | |
+| AUTH-067 | other | disputed: [#41](https://github.com/gabrieletassoni/thecore_auth_commons/issues/41) | existing, not id-named: `test/check_user_test.rb` |
+| AUTH-068 | security | confirmed | existing, not id-named: `test/locked_user_web_login_test.rb` |
+| AUTH-069 | security | disputed: [#41](https://github.com/gabrieletassoni/thecore_auth_commons/issues/41) | |
+| AUTH-070 | security | disputed: [#40](https://github.com/gabrieletassoni/thecore_auth_commons/issues/40) | |
+| AUTH-071 | security | disputed: [#39](https://github.com/gabrieletassoni/thecore_auth_commons/issues/39) | |
 
 **AUTH-062 Providers from the environment.** Given `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` and
 `ENTRA_TENANT_ID` all present, then the `entra_id` strategy is registered as `microsoft` (scope
@@ -360,7 +360,7 @@ Entra ID: its `email` claim), when the callback runs, then `check_user` strips a
 (` Stranger@Gmail.COM ` is the same user as `stranger@gmail.com`) and, when no user has it, creates
 one with a `generate_secure_password` password, `auth_source` `google` or `entra_id`, no admin and
 no role; every other scope is signed out, the user is signed in, `302` to the host's
-`after_sign_in_path_for`, flash `Successfully authenticated from Google account.`
+`after_sign_in_path_for`, flash `Successfully authenticated from Google account.` Creating a user is limited by AUTH-071 once #39 lands.
 
 **AUTH-065 Callback, existing user.** Given a user with that email, when the callback runs, then only
 the host's `name`/`surname` change (when the host has them); password, `admin` and `auth_source`
@@ -370,30 +370,28 @@ the host's `name`/`surname` change (when the host has them); password, `admin` a
 `given_name`, else `first_name`, else `name`; surname is `family_name`, else `last_name`, else
 `surname`. (Read, not probed: the Dummy `users` table has no such columns.)
 
-**AUTH-067 Refusal.** Given a blank or missing email, or one the `User` validations refuse
+**AUTH-067 Refusal.** *Today*: Given a blank or missing email, or one the `User` validations refuse
 (`not-an-email`), when the callback runs, then nobody is signed in, `302` to the sign-in form,
 flash `Could not authenticate you from Google because "not-an-email is not authorized.".`
 (the email, or nothing, is shown; the reason is English in every locale).
+*Intended* (maintainer, 2026-12-12, [#41](https://github.com/gabrieletassoni/thecore_auth_commons/issues/41)): a translated generic message (en, it), without the email.
 
 **AUTH-068 Locked user.** Given a locked user, when the callback authenticates them, then `302` to the
 sign-in form, flash `Invalid credentials or password.`, nobody signed in.
 
-**AUTH-069 Logging.** When the callback runs, then the info log prints the provider's info
+**AUTH-069 Logging.** *Today*: When the callback runs, then the info log prints the provider's info
 (`auth.info.inspect`) and `uid`, email, name and surname.
+*Intended* (maintainer, 2026-12-12, [#41](https://github.com/gabrieletassoni/thecore_auth_commons/issues/41)): the log says only the provider and the outcome; no email, name or provider info.
 
-**AUTH-070 Entra ID identity.** When Entra ID answers, then the user is matched by the `email` claim
+**AUTH-070 Entra ID identity.** *Today*: When Entra ID answers, then the user is matched by the `email` claim
 only (not by the tenant and object ids the strategy gives as `uid`), and `ENTRA_TENANT_ID` may be
 any value the strategy accepts, `common` or `organizations` included (multi-tenant).
+*Intended* (maintainer, 2026-12-12, [#40](https://github.com/gabrieletassoni/thecore_auth_commons/issues/40)): the Entra `uid` (`tid + oid`) is stored at the first link and matches the user afterwards; a different uid with the same email is refused; the first-link entries are written with the maintainer before `/tdd`.
 
-**AUTH-071 Open registration.** Given Google is configured, when any Google account (any domain)
+**AUTH-071 Open registration.** *Today*: Given Google is configured, when any Google account (any domain)
 completes the callback, then a user is created and signed in; with no role it holds no ability
 (AUTH-031), but it exists, appears in the users list and has a session.
-
-**Open questions**
-1. AUTH-071 any Google (or Entra tenant) account gets a user and a session. (a) keep: the admin assigns roles; (b) allow-list of email domains from an env var (e.g. `OAUTH_ALLOWED_DOMAINS`), others refused like AUTH-067; (c) only existing users sign in through OAuth, nobody is created.
-2. AUTH-070 matching by the Entra `email` claim (Microsoft advises against it). (a) refuse multi-tenant values of `ENTRA_TENANT_ID` (`common`, `organizations`, `consumers`) at boot, keep email matching; (b) store `uid` on the user at the first link and match by it afterwards; (c) keep.
-3. AUTH-069 personal data in the log. (a) as #37: log provider and outcome only, no email, name or info; (b) keep.
-4. AUTH-067 the refusal shows the email and an English reason. (a) a translated generic message (en, it), no email; (b) keep.
+*Intended* (maintainer, 2026-12-12, [#39](https://github.com/gabrieletassoni/thecore_auth_commons/issues/39)): only emails of `OAUTH_ALLOWED_DOMAINS` (comma-separated, any case) may create a user through OAuth; unset or blank, nobody is created and only existing users sign in; others are refused like AUTH-067.
 
 ## Final abilities
 
