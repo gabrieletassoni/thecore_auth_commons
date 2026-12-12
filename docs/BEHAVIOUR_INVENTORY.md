@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_auth_commons
 
-- **ATOM**: thecore_auth_commons, release line 3 (3.16.0)
+- **ATOM**: thecore_auth_commons, release line 3 (3.16.1)
 - **Last full audit**: 2026-12-12 (3.15.0)
 - **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53) · [Routes before Warden](#routes-before-warden) (confirmed) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
@@ -150,12 +150,16 @@ role links move to the oldest permission, then the copies go).
 existing one in any letter case (`DUP` when `dup` exists) is invalid; the database has a unique
 index on `roles.name` (case-sensitive).
 
-**AUTH-039 Duplicate links.** Given a role already linked to a user, when it is linked again
-(`user.roles << role`), then `ActiveRecord::RecordInvalid` (`Role has already been taken`) and the
-database refuses it too (unique index on `role_users (role_id, user_id)`); the same for a permission
-linked twice to a role (`permission_roles (role_id, permission_id)`). Fixed in 3.16.0
-([#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25)): before it a second row
-was stored; the migration keeps the oldest link of each pair.
+**AUTH-039 Duplicate links.** Given a permission already linked to a role, when it is linked again
+(`role.permissions << permission`), then `ActiveRecord::RecordInvalid` (`Permission has already been
+taken`) and the database refuses it too (unique index on `permission_roles (role_id, permission_id)`).
+A role may be linked to the same user more than once (`role_users` has no uniqueness): hosts tell the
+links apart with their own columns (MyTask's `task_type_id`, one link per task type). Fixed in 3.16.0
+([#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25)): before it a second
+permission link was stored; the migration keeps the oldest link of each pair. Changed in 3.16.1: 3.16.0
+also made `role_users` unique and its migration deleted repeated user links, which broke MyTask's
+per-task-type bindings; 3.16.1 leaves `role_users` alone and `DropUniqueIndexOnRoleUsers` removes that
+index where 3.16.0 created it (maintainer's decision to be confirmed).
 
 **AUTH-040 Cascades.** When a `Predicate`, `Action` or `Target` is destroyed, then its `Permission`s
 and their `PermissionRole`s are destroyed; when a `Role` is destroyed, its `RoleUser` and

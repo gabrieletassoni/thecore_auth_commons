@@ -26,8 +26,6 @@ class MergeCaseDuplicateUsers < ActiveRecord::Migration[8.1]
 
   def merge(copy, into:)
     execute "UPDATE users SET admin = TRUE WHERE id = #{into} AND (SELECT admin FROM users WHERE id = #{copy})"
-    execute "DELETE FROM role_users WHERE user_id = #{copy} " \
-            "AND role_id IN (SELECT role_id FROM role_users WHERE user_id = #{into})"
     moved = user_references.map { |table, column| move(table, column, copy, into) }.all?
     if moved
       execute "DELETE FROM users WHERE id = #{copy}"
