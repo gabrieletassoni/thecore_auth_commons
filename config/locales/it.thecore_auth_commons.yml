@@ -1,5 +1,10 @@
 it:
   thecore_auth_commons:
+    ldap_transports:
+      plain: "LDAP in chiaro (es. 389)"
+      ldaps_unverified: "LDAPS, certificato non verificato"
+      ldaps_customer_ca: "LDAPS, verificato con la CA del cliente"
+      ldaps_system_ca: "LDAPS, verificato con le CA di sistema"
     oauth:
       # A refused OAuth sign-in: generic, never the email (AUTH-067)
       refused: "Il tuo account %{kind} non può accedere qui."
@@ -73,6 +78,8 @@ it:
         priority: Priorità
         use_ssl: Usa SSL?
         auth_field: Campo di Autenticazione
+        transport: Trasporto
+        ca_certificate: Certificato della CA (PEM)
       user:
         email: E-Mail
         code: Codice

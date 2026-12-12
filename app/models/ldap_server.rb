@@ -12,6 +12,10 @@ class LdapServer < ApplicationRecord
   validates :port, numericality: { only_integer: true, in: 1..65_535 }
   validates :priority, numericality: { only_integer: true }
   validates :auth_field, presence: true
+  validates :transport,
+            inclusion: { in: TRANSPORTS = %w[plain ldaps_unverified ldaps_customer_ca ldaps_system_ca].freeze }
+  validate :customer_ca_is_a_certificate, if: -> { transport == "ldaps_customer_ca" }
+  before_validation :align_transport_and_use_ssl
   validate :host_and_base_dn_unique_in_any_case
 
   # Callbacks
@@ -25,6 +29,27 @@ class LdapServer < ApplicationRecord
   WRITE_ONLY_ATTRIBUTES = %w[admin_password].freeze
   # Nor shown by inspect (logs, consoles, error reports): [FILTERED] (AUTH-061).
   self.filter_attributes += WRITE_ONLY_ATTRIBUTES
+
+  # The connection every LDAP caller uses (sign-in, import, test_connection), bound as username
+  # over the server's transport (AUTH-078).
+  def ldap(username:, password:)
+    Net::LDAP.new(host: host, port: port, encryption: ldap_encryption,
+                  auth: { method: :simple, username: username, password: password })
+  end
+
+  # plain: none. LDAPS unverified: any certificate. Customer CA: its PEM as the only trust anchor;
+  # system CAs: OpenSSL's defaults; both check the certificate chain and the host name (net-ldap
+  # merges tls_options into OpenSSL's DEFAULT_PARAMS, and with no tls_options verifies nothing).
+  def ldap_encryption
+    case transport
+    when "ldaps_unverified"
+      { method: :simple_tls, tls_options: { verify_mode: OpenSSL::SSL::VERIFY_NONE, verify_hostname: false } }
+    when "ldaps_customer_ca"
+      { method: :simple_tls, tls_options: { cert_store: OpenSSL::X509::Store.new.tap { |store| store.add_cert(customer_ca) } } }
+    when "ldaps_system_ca"
+      { method: :simple_tls, tls_options: OpenSSL::SSL::SSLContext::DEFAULT_PARAMS.dup }
+    end
+  end
 
   # How logs name a server: never the object, which carries the admin password (AUTH-061).
   def log_name
@@ -64,16 +89,7 @@ class LdapServer < ApplicationRecord
       return ConnectionResult.new(success: false, message: I18n.t("ldap_server.test_connection.no_admin_credentials"))
     end
 
-    ldap = Net::LDAP.new(
-      host: host,
-      port: port,
-      encryption: use_ssl ? :simple_tls : nil,
-      auth: {
-        method: :simple,
-        username: admin_user,
-        password: admin_password
-      }
-    )
+    ldap = ldap(username: admin_user, password: admin_password)
     if ldap.bind
       Rails.logger.info "Connection to LDAP server #{host} successful."
       ConnectionResult.new(success: true, message: nil)
@@ -82,12 +98,31 @@ class LdapServer < ApplicationRecord
       Rails.logger.info "Connection to LDAP server #{host} failed: #{reason}"
       ConnectionResult.new(success: false, message: reason)
     end
-  rescue Net::LDAP::Error, SystemCallError => e
+  rescue Net::LDAP::Error, SystemCallError, OpenSSL::SSL::SSLError => e
     Rails.logger.info "Connection to LDAP server #{host} failed: #{e.message}"
     ConnectionResult.new(success: false, message: e.message)
   end
 
   private
+
+  def customer_ca
+    OpenSSL::X509::Certificate.new(ca_certificate.to_s)
+  end
+
+  def customer_ca_is_a_certificate
+    customer_ca
+  rescue OpenSSL::X509::CertificateError
+    errors.add(:ca_certificate, :invalid)
+  end
+
+  # use_ssl is what transport says; a client that sets only use_ssl (API clients before 3.16.0)
+  # gets its old meaning: true = LDAPS without verification.
+  def align_transport_and_use_ssl
+    if will_save_change_to_use_ssl? && !will_save_change_to_transport?
+      self.transport = use_ssl ? "ldaps_unverified" : "plain"
+    end
+    self.use_ssl = transport.to_s.start_with?("ldaps")
+  end
 
   # The same directory twice (host in any letter case, same base DN) is one server (AUTH-072).
   def host_and_base_dn_unique_in_any_case
