@@ -19,7 +19,7 @@ en:
       password_and_confirm_must_be_the_same: "passwords must match"
       password_must_contain_uppercase_lowercase_number_special_character: "must contain at least one uppercase letter, one lowercase letter, one number and one special character"
       cannot_unadmin_last_admin: "at least one user must be an administrator"
-      cannot_unlock_last_admin: "at least one user must remain unlocked"
+      cannot_lock_last_admin: "at least one administrator must stay unlocked"
       cannot_delete_last_admin: "at least one user must be an administrator"
       cannot_delete_last_role: "at least one role must exist"
   activerecord:

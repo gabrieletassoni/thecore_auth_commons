@@ -85,8 +85,8 @@ Callers outside this gem:
 | AUTH-041 | other | confirmed | |
 | AUTH-042 | other | confirmed | `test/role_test.rb` |
 | AUTH-043 | security | confirmed | `test/user_admin_test.rb` |
-| AUTH-044 | security | disputed: [#28](https://github.com/gabrieletassoni/thecore_auth_commons/issues/28) | |
-| AUTH-045 | security | disputed: [#29](https://github.com/gabrieletassoni/thecore_auth_commons/issues/29) | |
+| AUTH-044 | security | confirmed | `test/user_admin_test.rb` |
+| AUTH-045 | security | confirmed | `test/user_admin_test.rb` |
 
 **AUTH-030 Admin base rules.** Given a user with `admin: true` and no role, when `Ability.new(user)`,
 then `can?(:manage, :all)`, `cannot?(:create, Action)`, `can?(:update, action)` for an existing
@@ -181,17 +181,19 @@ top-level key was read, and a name equal to a translation namespace returned it 
 **AUTH-043 Last admin.** Given exactly one user with `admin: true`, when it is saved with
 `admin: false`, then it is invalid: `Administrator? at least one user must be an administrator`.
 
-**AUTH-044 Locking.** *Today*: Given a user being saved with `locked: true`, then it is refused only when it is
-the last unlocked user of any kind; the only admin can be locked while other unlocked non-admins
-exist (probe: saved), leaving nobody able to administer. The refusal's message key
-`validation.errors.cannot_lock_last_admin` has no translation in this gem's locales (read, not
-probed).
-*Intended* (maintainer, 2026-12-12, [#28](https://github.com/gabrieletassoni/thecore_auth_commons/issues/28)): locking is refused when the user is the last unlocked admin; `cannot_lock_last_admin` translated in en and it.
+**AUTH-044 Locking.** Given a user being saved with `locked: true`, then it is refused when it is the
+last unlocked admin (`at least one administrator must stay unlocked`, Italian `almeno un
+amministratore deve restare sbloccato`); any other user, and an admin while another admin stays
+unlocked, can be locked. Fixed in 3.16.0
+([#28](https://github.com/gabrieletassoni/thecore_auth_commons/issues/28)): before it the refusal
+came only for the last unlocked user of any kind (the only admin could be locked while non-admins
+were unlocked), and its message had no translation.
 
-**AUTH-045 Destroying the last admin.** *Today*: Given exactly one admin, when it is destroyed, then it goes
-(0 admins left): the model doesn't refuse; only the ability (AUTH-030) stops an admin destroying
-itself.
-*Intended* (maintainer, 2026-12-12, [#29](https://github.com/gabrieletassoni/thecore_auth_commons/issues/29)): a `before_destroy` refuses destroying the last admin, with a translated error.
+**AUTH-045 Destroying the last admin.** Given exactly one admin, when it is destroyed, then the destroy
+is refused (`false`, base error `at least one user must be an administrator`) before anything of it
+goes (its roles stay); another admin, when there are two, can be destroyed. Fixed in 3.16.0
+([#29](https://github.com/gabrieletassoni/thecore_auth_commons/issues/29)): before it the model let
+the only admin go (0 admins left).
 
 ## Local and LDAP sign-in
 
