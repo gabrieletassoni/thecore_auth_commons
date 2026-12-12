@@ -1,6 +1,7 @@
 # Coverage floor (percent) of the ATOM CI line's test job: CI fails below it. Set at the coverage
 # measured by CI when thecore_auth_commons joined the line (thecore_auth_commons#12, 2026-12-06:
-# line 77.71, branch 45.38; raised to CI's 82.73 / 57.33 after the Seeds and first admin seam, 3.14.0);
+# line 77.71, branch 45.38; raised to CI's 82.73 / 57.33 after the Seeds and first admin seam, 3.14.0;
+# to CI's 98.10 / 88.50 after the full Phase B audit, 3.16.0);
 # raise it by hand after each Behaviour inventory seam lands, never lower it.
-line: 82.7
-branch: 57.3
+line: 98.1
+branch: 88.5

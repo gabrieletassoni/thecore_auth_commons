@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_auth_commons
 
-- **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
+- **ATOM**: thecore_auth_commons, release line 3 (3.16.0)
 - **Last full audit**: 2026-12-12 (3.15.0)
 - **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53) · [Routes before Warden](#routes-before-warden) (confirmed) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 

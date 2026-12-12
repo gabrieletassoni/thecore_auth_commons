@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [3.16.0] - 2026-12-12
+
+Phase B of the ATOM test standard (thecore#43): the full behaviour inventory confirmed seam by seam with the maintainer and every disputed entry fixed. **Upgrade thecore_ui_rails_admin to 3.12.0 together** (LdapServer's RailsAdmin configuration moved there). Six migrations: run `thecore:db:update`.
 
 ### Changed
 - **The LDAP import can be scheduled**: the seeds create the blank (off) Setting `schedules.cron_for_background_ldap_import_job`; a cron expression there schedules `BackgroundLdapImportJob` (#48, AUTH-081; the "run now" RailsAdmin action is thecore_ui_rails_admin#42).
