@@ -11,7 +11,8 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
   # The log says only the provider and the outcome; a refusal shows a generic, translated message,
   # never the email (AUTH-067, AUTH-069).
   def callback name, from_params, provider
-    user = ThecoreAuthCommons.check_user from_params[:email], from_params[:name], from_params[:surname], provider
+    user = ThecoreAuthCommons.check_user(from_params[:email], from_params[:name], from_params[:surname], provider,
+                                         uid: from_params[:uid])
 
     return refuse(name) if user.blank?
 

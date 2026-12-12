@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **OAuth users are matched by the provider's id** (#40, AUTH-070): the first Google / Entra ID sign-in of a user stores `users.oauth_provider` + `oauth_uid` (migration `AddOauthIdentityToUsers`), later sign-ins find the user by them; another id with a linked email is refused. `check_user` takes `uid:` (without it, email only: model_driven_api#13).
 - **OAuth creates users only for `OAUTH_ALLOWED_DOMAINS`** (#39, AUTH-071): comma-separated email domains; unset (the default) nobody is created through Google or Entra ID, existing users still sign in. Set it before relying on OAuth self-registration (no Labs backend has OAuth configured, 2026-12-12).
 - **LDAP groups now drive roles and admin both ways** (#34, AUTH-054, AUTH-095, AUTH-096): a role link LDAP makes is marked with its server (`role_users.ldap_server_id`) and removed when the user leaves the group; admin given by an admin group (`users.admin_granted_by_ldap`) is taken back outside them, never from the last admin. Links and admin flags that existed before, or set by hand, are never touched. Migration `AddLdapMarkers`.
 
