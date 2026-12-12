@@ -25,12 +25,12 @@ class AbilitiesTest < ActiveSupport::TestCase
     assert ability.can?(:destroy, other)
   end
 
-  test 'AUTH-031 a user without roles, or no user, gets no rule from the base' do
+  test 'AUTH-031 a user without roles, or no user, is granted nothing' do
     plain = user('plain@example.com')
 
-    assert_empty Ability.new(plain).send(:rules)
+    assert_empty granting_rules(Ability.new(plain))
     assert Ability.new(plain).cannot?(:read, plain)
-    assert_empty Ability.new(nil).send(:rules)
+    assert_empty granting_rules(Ability.new(nil))
   end
 
   test 'AUTH-032 layers: base, other Abilities, role permissions, a role cannot beats the admin base' do
@@ -85,7 +85,26 @@ class AbilitiesTest < ActiveSupport::TestCase
     end
   end
 
+  test 'AUTH-040 nobody destroys an Action, not even an admin or a role that manages all' do
+    action = Action.find_or_create_by!(name: 'read')
+    admin = user('admin@example.com', admin: true)
+    everything = user('everything@example.com')
+    everything.roles << role('everything', permission('can', 'manage', 'all'))
+
+    [admin, everything].each do |someone|
+      ability = Ability.new(someone)
+      assert ability.cannot?(:destroy, action), someone.email
+      assert ability.cannot?(:create, Action), someone.email
+      assert ability.can?(:update, action), someone.email
+    end
+  end
+
   private
+
+  # The can rules: the final cannot rules (FinalAbilities) are there for everybody.
+  def granting_rules(ability)
+    ability.send(:rules).select(&:base_behavior)
+  end
 
   def user(email, admin: false)
     User.create!(email: email, password: PASSWORD, password_confirmation: PASSWORD, admin: admin)

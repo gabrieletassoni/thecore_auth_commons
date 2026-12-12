@@ -81,7 +81,7 @@ Callers outside this gem:
 | AUTH-037 | data integrity | confirmed | `test/permission_links_test.rb` |
 | AUTH-038 | data integrity | confirmed | `test/role_test.rb` |
 | AUTH-039 | data integrity | confirmed | `test/permission_links_test.rb` |
-| AUTH-040 | data integrity | disputed: [#26](https://github.com/gabrieletassoni/thecore_auth_commons/issues/26) | |
+| AUTH-040 | data integrity | confirmed | `test/abilities_test.rb`, `test/permission_links_test.rb` |
 | AUTH-041 | other | confirmed | |
 | AUTH-042 | other | disputed: [#27](https://github.com/gabrieletassoni/thecore_auth_commons/issues/27) | |
 | AUTH-043 | security | confirmed | `test/user_admin_test.rb` |
@@ -89,14 +89,15 @@ Callers outside this gem:
 | AUTH-045 | security | disputed: [#29](https://github.com/gabrieletassoni/thecore_auth_commons/issues/29) | |
 
 **AUTH-030 Admin base rules.** Given a user with `admin: true` and no role, when `Ability.new(user)`,
-then `can?(:manage, :all)`, `cannot?(:create, Action)`, `can?(:update, action)` and
-`can?(:destroy, action)` for an existing `Action`, `cannot?(:destroy, user)` (itself) and
+then `can?(:manage, :all)`, `cannot?(:create, Action)`, `can?(:update, action)` for an existing
+`Action` (destroying one is refused to everybody, AUTH-040), `cannot?(:destroy, user)` (itself) and
 `can?(:destroy, other_user)`.
 
 **AUTH-031 Nobody else gets anything from the base.** Given a non-admin user with no role, when
-`Ability.new(user)`, then it holds 0 rules (`cannot?(:read, User)`, not even its own record); given
-`nil` (no session), `Ability.new(nil)` holds 0 rules and does not raise; every `Abilities::*` and
-`FinalAbilities::*` class still receives the user (or `nil`).
+`Ability.new(user)`, then it grants nothing (no `can` rule: `cannot?(:read, User)`, not even its own
+record; the only rules are the final `cannot`s every Ability carries); given `nil` (no session),
+`Ability.new(nil)` grants nothing and does not raise; every `Abilities::*` and `FinalAbilities::*`
+class still receives the user (or `nil`).
 
 **AUTH-032 Layer order.** When `Ability.new(user)`, then the layers apply in this order, the last
 winning on a conflict: `Abilities::ThecoreAuthCommons`; every other class in `Abilities`, in
@@ -156,13 +157,14 @@ linked twice to a role (`permission_roles (role_id, permission_id)`). Fixed in 3
 ([#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25)): before it a second row
 was stored; the migration keeps the oldest link of each pair.
 
-**AUTH-040 Cascades.** *Today*: When a `Predicate`, `Action` or `Target` is destroyed, then its `Permission`s
-and their `PermissionRole`s are destroyed (destroying the `cannot` predicate removed 4 permissions
-and 3 links); when a `Role` is destroyed, its `RoleUser` and `PermissionRole` rows go and its
-`Permission`s stay; when a `Permission` is destroyed, its `PermissionRole`s go; when a `User` is
-destroyed, its `RoleUser`s go. An admin may destroy `Action` rows (only `create` is refused by this
-gem; thecore_ui_rails_admin's final rules refuse destroy in RailsAdmin).
-*Intended* (maintainer, 2026-12-12, [#26](https://github.com/gabrieletassoni/thecore_auth_commons/issues/26)): this gem refuses `destroy` on `Action` in a `FinalAbilities` class, for every UI and API; the other cascades stay as written.
+**AUTH-040 Cascades.** When a `Predicate`, `Action` or `Target` is destroyed, then its `Permission`s
+and their `PermissionRole`s are destroyed; when a `Role` is destroyed, its `RoleUser` and
+`PermissionRole` rows go and its `Permission`s stay; when a `Permission` is destroyed, its
+`PermissionRole`s go; when a `User` is destroyed, its `RoleUser`s go. No `Ability` lets anyone create
+or destroy an `Action`, an admin or a role with `can manage all` included
+(`FinalAbilities::ThecoreAuthCommons`); updating one stays allowed. Fixed in 3.16.0
+([#26](https://github.com/gabrieletassoni/thecore_auth_commons/issues/26)): before it an admin could
+destroy `Action` rows outside RailsAdmin (only `create` was refused, and only for admins).
 
 **AUTH-041 Permission display name.** When `permission.display_name`, then predicate, action and the
 target's plural model name, translated with a titleized fallback, joined by spaces: `Can Update
