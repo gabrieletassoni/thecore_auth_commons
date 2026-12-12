@@ -147,7 +147,9 @@ module ThecoreAuthCommons
   end
 
   def self.align_user(email, entry, server)
-    user = User.find_or_initialize_by(email: email)
+    # Stripped and downcased, found in any letter case: never a second user for one email (AUTH-052)
+    email = email.to_s.strip.downcase
+    user = User.where("lower(email) = ?", email).order(:id).first || User.new(email: email)
     user.auth_source = "ldap #{server.id}"
 
     # Password don't need to be changed, just created, otherwise it will invalidate the current user session if it's logged in

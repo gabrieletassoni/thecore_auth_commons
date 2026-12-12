@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- LDAP sign-in and import strip and downcase the email and find the user in any letter case, so `Luigi@Example.com` no longer creates a second user; the migration `MergeCaseDuplicateUsers` merges existing copies into the oldest user (admin flag, roles, every foreign-key reference), leaving and reporting any copy a unique index won't let it move (none on the Labs databases, 2026-12-12) (#33, AUTH-052).
 - **Security**: the LDAP sign-in log no longer prints the LDAP admin password (debug level) nor the user's email: servers are named `LDAP server <id> (<host>:<port>)` and `LdapServer#inspect` filters `admin_password` (#37, AUTH-061).
 - An unreachable LDAP server is skipped (warning with its id, host and port) and the next one tried, instead of a 500 on every failed sign-in, web and API (#32, AUTH-050).
 - A sign-in form without `user` fields answers like a wrong password (401) instead of 500 (#31, AUTH-048).
