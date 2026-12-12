@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require_relative 'support/fake_ldap'
 
 # ThecoreAuthCommons.align_user: the user record behind an LDAP sign-in or import (AUTH-051..056).
 class AlignUserTest < ActiveSupport::TestCase
+  include FakeLdap
+
   setup do
     @server = LdapServer.create!(host: 'ldap.example.com', base_dn: 'dc=example,dc=com', auth_field: 'mail')
   end
@@ -83,6 +86,43 @@ class AlignUserTest < ActiveSupport::TestCase
     Rails.logger = original
   end
 
+  test 'AUTH-053 the server fields name the LDAP attributes copied into the user' do
+    @server.update!(name: 'givenName', surname: 'sn', phone: 'telephoneNumber', code: 'employeeID')
+    anna = entry('anna@example.com', givenName: 'Anna', sn: 'Rossi', telephoneNumber: '+39 0461 000', employeeID: 'E42')
+
+    user = ThecoreAuthCommons.align_user('anna@example.com', anna, @server).reload
+
+    assert_equal ['Anna', 'Rossi', '+39 0461 000', 'E42'], [user.name, user.surname, user.phone, user.code]
+  end
+
+  test 'AUTH-053 a missing attribute writes nil, a blank server field leaves the column alone' do
+    @server.update!(name: 'givenName', surname: nil)
+    user = local_user('anna@example.com')
+    user.update!(name: 'Old', surname: 'Kept')
+
+    ThecoreAuthCommons.align_user('anna@example.com', entry('anna@example.com', sn: 'New'), @server)
+
+    assert_equal [nil, 'Kept'], user.reload.values_at(:name, :surname)
+  end
+
+  test 'AUTH-051 a new LDAP user gets a random password and the server as auth source' do
+    user = ThecoreAuthCommons.align_user('new@example.com', entry('new@example.com'), @server)
+
+    assert user.persisted?
+    assert_equal "ldap #{@server.id}", user.auth_source
+    assert_not user.admin?
+    assert_match(/\A.{20}\z/, user.password.to_s)
+  end
+
+  test 'AUTH-051 an existing local user becomes an LDAP user and keeps the local password' do
+    user = local_user('anna@example.com')
+
+    ThecoreAuthCommons.align_user('anna@example.com', entry('anna@example.com'), @server)
+
+    assert_equal "ldap #{@server.id}", user.reload.auth_source
+    assert user.valid_password?('Local-Pass-123!')
+  end
+
   private
 
   def align(email, groups:)
@@ -95,13 +135,5 @@ class AlignUserTest < ActiveSupport::TestCase
 
   def local_user(email, admin: false)
     User.create!(email: email, password: 'Local-Pass-123!', password_confirmation: 'Local-Pass-123!', admin: admin)
-  end
-
-  def entry(email, groups: [], **attributes)
-    Net::LDAP::Entry.new("cn=#{email},dc=example,dc=com").tap do |e|
-      e[:mail] = [email]
-      e[:memberOf] = groups
-      attributes.each { |key, value| e[key] = Array(value) }
-    end
   end
 end

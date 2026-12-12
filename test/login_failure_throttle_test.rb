@@ -122,7 +122,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
       assert_redirected_to new_user_session_path
     end
 
-    @user.update!(locked: false)
+    @user.reload.update!(locked: false) # the callbacks updated its name (AUTH-065)
     oauth_callback ip: ATTACKER
 
     assert_response :too_many_requests

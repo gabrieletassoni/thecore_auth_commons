@@ -223,21 +223,21 @@ Callers outside this gem:
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-046 | security | confirmed | existing, not id-named: `test/locked_user_web_login_test.rb` |
-| AUTH-047 | security | confirmed | existing, not id-named: `test/locked_user_web_login_test.rb` |
+| AUTH-046 | security | confirmed | `test/sign_in_test.rb` |
+| AUTH-047 | security | confirmed | `test/sign_in_test.rb` |
 | AUTH-048 | other | confirmed | `test/sign_in_test.rb` |
-| AUTH-049 | external integrations | confirmed | |
+| AUTH-049 | external integrations | confirmed | `test/sign_in_test.rb` |
 | AUTH-050 | external integrations | confirmed | `test/sign_in_test.rb` |
-| AUTH-051 | security | confirmed | |
+| AUTH-051 | security | confirmed | `test/align_user_test.rb` |
 | AUTH-052 | data integrity | confirmed | `test/sign_in_test.rb`, `test/merge_case_duplicate_users_test.rb` |
-| AUTH-053 | host contract | confirmed | |
+| AUTH-053 | host contract | confirmed | `test/align_user_test.rb` |
 | AUTH-054 | security | confirmed | `test/align_user_test.rb` |
 | AUTH-055 | external integrations | confirmed | `test/align_user_test.rb` |
 | AUTH-056 | data integrity | confirmed | `test/align_user_test.rb` |
-| AUTH-057 | security | confirmed | `test/user_password_confirmation_test.rb` |
-| AUTH-058 | data integrity | confirmed | |
-| AUTH-059 | security | confirmed | |
-| AUTH-060 | host contract | confirmed | |
+| AUTH-057 | security | confirmed | `test/user_password_confirmation_test.rb`, `test/user_validations_test.rb` |
+| AUTH-058 | data integrity | confirmed | `test/user_validations_test.rb` |
+| AUTH-059 | security | confirmed | `test/user_validations_test.rb` |
+| AUTH-060 | host contract | confirmed | `test/user_validations_test.rb` |
 | AUTH-061 | security | confirmed | `test/sign_in_test.rb` |
 | AUTH-095 | security | confirmed | `test/align_user_test.rb` |
 | AUTH-096 | security | confirmed | `test/align_user_test.rb` |
@@ -289,7 +289,7 @@ it, `Luigi@Example.com` created a second user next to `luigi@example.com`.
 **AUTH-053 LDAP field mapping.** Given a server whose `name`, `surname`, `phone`, `code` columns
 name LDAP attributes, when `align_user`, then the host's `User#name`, `surname`, `phone`, `code`
 (only if the host has them) get the attribute's first value; an attribute missing from the entry
-writes `nil` over the stored value; a blank server field leaves the column alone. (Read, not probed.)
+writes `nil` over the stored value; a blank server field leaves the column alone.
 
 **AUTH-054 LDAP groups.** When `align_user`, then for each `memberOf` value the first RDN's value
 (`CN=Supervisor,OU=G,DC=x` → `Supervisor`) is a role, found in any letter case or created, and the
@@ -811,7 +811,7 @@ standard adoption (thecore_auth_commons#12, 2026-12-06) per thecore ADR 0014.
 | `app/models/ldap_server.rb:38` `defined?(super)` in `ransackable_attributes` (Ransack, brought by model_driven_api) | LDAP servers | A (proposed) | the "`admin_password` is not ransackable" half belongs where Ransack is loaded: model_driven_api's Phase A (model_driven_api#9) decides between moving it there and a kind B hook; until then the guard stays (security behaviour, not deleted) |
 | `config/initializers/after_initialize.rb:7` `Ability` (unguarded: the host must define it) | Authorization | C | host contract: the host's `Ability` class, into which `ThecoreAuthCommonsCanCanCanConcern` is included; the Dummy app's `test/dummy/app/models/ability.rb` |
 | `config/initializers/concern_cancancan.rb` `thecore_permission_subject`: `name.classify.safe_constantize`, kept only when an `ActiveRecord::Base` subclass | Authorization | C | host contract: `Target` rows name the host's models (seeded from `ApplicationRecord.subclasses`), else the rule applies to the symbol; both cases in AUTH-034 (`test/abilities_test.rb`) |
-| `lib/thecore_auth_commons.rb:44-45, 140-143` `respond_to?(:name=)`, `:surname=`, `:name`, `:surname`, `:phone`, `:code` on `User` | OAuth sign-in, LDAP user import | C | host contract: the host's migrations add `users.name`, `surname`, `phone`, `code` (MyTask: the mytask ATOM); this gem's migrations don't |
+| `lib/thecore_auth_commons.rb:44-45, 140-143` `respond_to?(:name=)`, `:surname=`, `:name`, `:surname`, `:phone`, `:code` on `User` | OAuth sign-in, LDAP user import | C | host contract: the host's migrations add `users.name`, `surname`, `phone`, `code` (MyTask: the mytask ATOM); this gem's migrations don't; the Dummy app adds them (`test/dummy/db/migrate/20261212210000_add_profile_fields_to_users.rb`), AUTH-053 |
 | `db/seeds.rb:11` `ApplicationRecord.subclasses` (unguarded: the host must define it) | Seeds and first admin | C | host contract: `Target` rows name the host's models; the Dummy app's `test/dummy/app/models/application_record.rb` |
 | `sprockets-rails` only in the Gemfile | (thecore_background_jobs' jobs monitor) | C | host contract: the host's asset pipeline, which Mission Control - Jobs configures when the Dummy app boots |
 
