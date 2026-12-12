@@ -1,8 +1,8 @@
 # Behaviour inventory: thecore_auth_commons
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
-- **Last full audit**: none
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53) · [Routes before Warden](#routes-before-warden) (drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Last full audit**: 2026-12-12 (3.15.0)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53) · [Routes before Warden](#routes-before-warden) (confirmed) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -599,8 +599,8 @@ Callers outside this gem: none (the engine inserts it); every host relies on it 
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-093 | host contract | proposed | existing, not id-named: `test/load_routes_before_warden_test.rb` |
-| AUTH-094 | security | proposed | existing, not id-named: `test/load_routes_before_warden_test.rb` |
+| AUTH-093 | host contract | confirmed | existing, not id-named: `test/load_routes_before_warden_test.rb` |
+| AUTH-094 | security | confirmed | existing, not id-named: `test/load_routes_before_warden_test.rb` |
 
 **AUTH-093 Position.** When the app boots, then the middleware sits immediately before
 `Warden::Manager` in the stack.
