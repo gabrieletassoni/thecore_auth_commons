@@ -381,9 +381,9 @@ Callers outside this gem:
 | AUTH-064 | security | confirmed | existing, not id-named: `test/check_user_test.rb` |
 | AUTH-065 | security | confirmed | existing, not id-named: `test/check_user_test.rb` |
 | AUTH-066 | host contract | confirmed | |
-| AUTH-067 | other | disputed: [#41](https://github.com/gabrieletassoni/thecore_auth_commons/issues/41) | existing, not id-named: `test/check_user_test.rb` |
+| AUTH-067 | other | confirmed | `test/oauth_sign_in_test.rb` |
 | AUTH-068 | security | confirmed | existing, not id-named: `test/locked_user_web_login_test.rb` |
-| AUTH-069 | security | disputed: [#41](https://github.com/gabrieletassoni/thecore_auth_commons/issues/41) | |
+| AUTH-069 | security | confirmed | `test/oauth_sign_in_test.rb` |
 | AUTH-070 | security | disputed: [#40](https://github.com/gabrieletassoni/thecore_auth_commons/issues/40) | |
 | AUTH-071 | security | disputed: [#39](https://github.com/gabrieletassoni/thecore_auth_commons/issues/39) | |
 
@@ -413,18 +413,20 @@ the host's `name`/`surname` change (when the host has them); password, `admin` a
 `given_name`, else `first_name`, else `name`; surname is `family_name`, else `last_name`, else
 `surname`. (Read, not probed: the Dummy `users` table has no such columns.)
 
-**AUTH-067 Refusal.** *Today*: Given a blank or missing email, or one the `User` validations refuse
-(`not-an-email`), when the callback runs, then nobody is signed in, `302` to the sign-in form,
-flash `Could not authenticate you from Google because "not-an-email is not authorized.".`
-(the email, or nothing, is shown; the reason is English in every locale).
-*Intended* (maintainer, 2026-12-12, [#41](https://github.com/gabrieletassoni/thecore_auth_commons/issues/41)): a translated generic message (en, it), without the email.
+**AUTH-067 Refusal.** Given a blank or missing email, or one the `User` validations refuse
+(`not-an-email`), when the callback runs, then nobody is signed in, `302` to the sign-in form, flash
+`Your Google account can't sign in here.` (Italian `Il tuo account Google non può accedere qui.`):
+the email is never shown. Fixed in 3.16.0
+([#41](https://github.com/gabrieletassoni/thecore_auth_commons/issues/41)): before it the flash showed
+the email with an English reason in every locale.
 
 **AUTH-068 Locked user.** Given a locked user, when the callback authenticates them, then `302` to the
 sign-in form, flash `Invalid credentials or password.`, nobody signed in.
 
-**AUTH-069 Logging.** *Today*: When the callback runs, then the info log prints the provider's info
-(`auth.info.inspect`) and `uid`, email, name and surname.
-*Intended* (maintainer, 2026-12-12, [#41](https://github.com/gabrieletassoni/thecore_auth_commons/issues/41)): the log says only the provider and the outcome; no email, name or provider info.
+**AUTH-069 Logging.** When the callback runs, then the info log says only the provider and the
+outcome (`OAuth Google: signed in`, `OAuth Google: refused`): no email, name or provider info.
+Fixed in 3.16.0 ([#41](https://github.com/gabrieletassoni/thecore_auth_commons/issues/41)): before
+it the log printed `auth.info` and the uid, email, name and surname.
 
 **AUTH-070 Entra ID identity.** *Today*: When Entra ID answers, then the user is matched by the `email` claim
 only (not by the tenant and object ids the strategy gives as `uid`), and `ENTRA_TENANT_ID` may be
