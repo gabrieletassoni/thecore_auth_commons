@@ -9,7 +9,7 @@ class LdapServerTestConnectionTest < ActiveSupport::TestCase
                                  admin_user: "cn=admin,dc=example,dc=com", admin_password: "secret")
   end
 
-  test "a server without admin credentials fails without contacting it" do
+  test "AUTH-076 a server without admin credentials fails without contacting it" do
     @server.update!(admin_user: nil, admin_password: nil)
 
     result = Net::LDAP.stub(:new, ->(*) { flunk "no LDAP connection expected" }) { @server.test_connection }
@@ -18,21 +18,21 @@ class LdapServerTestConnectionTest < ActiveSupport::TestCase
     assert_equal "No admin user and password are configured for this server", result.message
   end
 
-  test "a successful admin bind succeeds" do
+  test "AUTH-076 a successful admin bind succeeds" do
     result = Net::LDAP.stub(:new, FakeLdap.new(bind: true)) { @server.test_connection }
 
     assert result.success?
     assert_nil result.message
   end
 
-  test "a refused admin bind fails with the server's reason" do
+  test "AUTH-076 a refused admin bind fails with the server's reason" do
     result = Net::LDAP.stub(:new, FakeLdap.new(bind: false, reason: "Invalid Credentials")) { @server.test_connection }
 
     assert_not result.success?
     assert_equal "Invalid Credentials", result.message
   end
 
-  test "an unresolvable host fails with the connection error" do
+  test "AUTH-076 an unresolvable host fails with the connection error" do
     unresolvable = FakeLdap.new
     unresolvable.define_singleton_method(:bind) { raise Net::LDAP::Error, "getaddrinfo: Name or service not known" }
 
@@ -43,7 +43,7 @@ class LdapServerTestConnectionTest < ActiveSupport::TestCase
   end
 
   # net-ldap raises the bare Errno for a single host, not a Net::LDAP::Error.
-  test "a host refusing the connection fails with the connection error" do
+  test "AUTH-076 a host refusing the connection fails with the connection error" do
     @server.update!(host: "127.0.0.1", port: 1)
 
     result = @server.test_connection
