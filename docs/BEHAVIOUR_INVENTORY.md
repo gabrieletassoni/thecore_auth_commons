@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -525,6 +525,66 @@ bind, but a local password set by hand still works.)
 (Active Directory: 1000 by default), then the single unpaged search returns only the first ones and
 the import reports success. (Read, not probed.)
 *Intended* (maintainer, 2026-12-12, [#51](https://github.com/gabrieletassoni/thecore_auth_commons/issues/51)): a paged search; a truncated or failed search is a failure for that server and never locks anyone.
+
+## Failed-login limit
+
+`ThecoreAuthCommons::LoginFailureThrottle` (`lib/thecore_auth_commons/login_failure_throttle.rb`),
+a Rack middleware the engine inserts right after `ActionDispatch::RemoteIp`
+(`lib/thecore_auth_commons/engine.rb`; private ticket 6052, release/3 part of host ADR 0040 point 5;
+counters in memory since GitHub #11, thecore ADR 0017). Covered by
+`test/login_failure_throttle_test.rb` (13 tests, not id-named). Read and checked against those
+tests (2026-12-12); Labs: every backend runs with `RAILS_RELATIVE_URL_ROOT` `/`, no
+`THECORE_LOGIN_FAILURES_PER_MINUTE` and Rails' default trusted proxies.
+
+Callers outside this gem: the routes it watches come from thecore_ui_commons (`devise_for :users`,
+scoped under `RAILS_RELATIVE_URL_ROOT`) and model_driven_api (`POST /api/v2|v3/authenticate`, and,
+when OAuth is configured, `/auth/:provider/callback` and `/api/v2/auth/:provider/callback`);
+model_driven_api's API login answers 401 on a refusal, which this counts.
+
+| id | risk | status | test |
+| --- | --- | --- | --- |
+| AUTH-087 | security | proposed | existing, not id-named: `test/login_failure_throttle_test.rb` |
+| AUTH-088 | security | proposed | existing, not id-named: `test/login_failure_throttle_test.rb` |
+| AUTH-089 | security | proposed | existing, not id-named: `test/login_failure_throttle_test.rb` |
+| AUTH-090 | host contract | proposed | existing, not id-named: `test/login_failure_throttle_test.rb` |
+| AUTH-091 | security | proposed | |
+| AUTH-092 | other | proposed | |
+
+**AUTH-087 What counts.** When a request is `POST /users/sign_in`, `POST /api/v<N>/authenticate`
+(optionally `.json`, trailing slash) or any method on `/users/auth/<provider>/callback`, then a
+`401` answer counts as one failure for the client's IP, and so does an OAuth callback with
+`omniauth.error`/`omniauth.error.type` set or a 3xx to a path ending in `/users/sign_in`. Nothing
+else counts: successes, other statuses (a `500` included), other routes (the sign-in form's GET too).
+
+**AUTH-088 Limit and answer.** Given `THECORE_LOGIN_FAILURES_PER_MINUTE` (default `20`; `0` turns it
+off; a negative or non-numeric value means `20`), when an IP has that many failures in the current
+clock minute, then every watched request from it (the right password too) answers `429` with
+`Retry-After` (seconds to the end of the minute), body
+`{"error":"Too many failed login attempts: retry in N seconds."}` under `/api/`, the same sentence
+as plain text elsewhere, and a warning log line with the IP; the next minute starts from zero;
+other IPs are not affected.
+
+**AUTH-089 Client IP.** When the IP is taken, then it is the connection's peer, unless the peer is a
+trusted proxy (`config.action_dispatch.trusted_proxies`, Rails' private ranges by default): only
+then `request.remote_ip` from X-Forwarded-For. A forged X-Forwarded-For sent from an untrusted
+address does not get a fresh count.
+
+**AUTH-090 Counters.** Then the counters live in one in-memory store per process, built once even
+under concurrent first requests (all failures of concurrent requests counted), keys expiring after
+2 minutes; a restart resets them; Redis is never used (`REDIS_URL`,
+`THECORE_LOGIN_THROTTLE_REDIS_URL` ignored). In the test environment nothing is counted unless a
+test sets `LoginFailureThrottle.store`.
+
+**AUTH-091 Paths not watched.** Given OAuth configured for the API, or an installation with
+`RAILS_RELATIVE_URL_ROOT` other than `/` (the routes are drawn under it), then failures on
+model_driven_api's `/auth/<provider>/callback` and `/api/v2/auth/<provider>/callback`, and on
+`/<root>/users/sign_in` or `/<root>/api/v<N>/authenticate`, are never counted nor limited.
+
+**AUTH-092 Language.** When the limit answers, then the message is English in every locale.
+
+**Open questions**
+1. AUTH-091 paths outside the watch list. (a) bug: also watch model_driven_api's OAuth callbacks and match every path after the `RAILS_RELATIVE_URL_ROOT` prefix; (b) only the API OAuth callbacks (no installation uses a prefix today); (c) keep.
+2. AUTH-092 English-only message. (a) translated (en, it) with the request's locale; (b) keep.
 
 ## Final abilities
 
