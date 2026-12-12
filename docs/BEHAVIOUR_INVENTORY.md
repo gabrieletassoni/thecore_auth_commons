@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -180,6 +180,136 @@ probed).
 (0 admins left): the model doesn't refuse; only the ability (AUTH-030) stops an admin destroying
 itself.
 *Intended* (maintainer, 2026-12-12, [#29](https://github.com/gabrieletassoni/thecore_auth_commons/issues/29)): a `before_destroy` refuses destroying the last admin, with a translated error.
+
+## Local and LDAP sign-in
+
+The web sign-in form and the password checks behind it. `Users::SessionsController#create`
+(`app/controllers/users/sessions_controller.rb`): Devise's local strategy first, then
+`Ldap::Authenticator#authenticate` (`app/services/ldap/authenticator.rb`), which on success calls
+`ThecoreAuthCommons.align_user` (`lib/thecore_auth_commons.rb`, shared with
+[LDAP user import](#ldap-user-import)); `User`'s Devise modules, password and email validations and
+`authenticate` (`app/models/user.rb`). The locked-user refusal is covered by
+`test/locked_user_web_login_test.rb` (private ticket 6051) and listed here as AUTH-047.
+`generate_secure_password` belongs to [Seeds and first admin](#seeds-and-first-admin).
+Probed in the Dummy app on PostgreSQL (2026-12-12) with a stubbed `auth_on_single_server` for the
+LDAP answers and a real unreachable server (127.0.0.1:1); the `name`/`surname`/`phone`/`code`
+mapping is read only (the Dummy `users` table has none of them); AUTH-061 probed in the MyApp
+ACME host too.
+
+Callers outside this gem:
+- thecore_ui_commons `config/routes.rb`: `devise_for :users, controllers: { sessions: "users/sessions" }`
+  (plus `omniauth_callbacks` when OAuth is configured) and `root to: "devise/sessions#new"`;
+- each host's `config/initializers/devise.rb`: `case_insensitive_keys = [:email]`,
+  `strip_whitespace_keys = [:email]` (MyApp ACME: both; the Dummy app copies them);
+- model_driven_api `AuthenticateUser#api_user` (API login): `User#authenticate`, then
+  `Ldap::Authenticator.new(email:, password:).authenticate`, then `active_for_authentication?`;
+- thecore_ui_rails_admin `test_ldap_server` member action: `Ldap::Authenticator#auth_on_single_server`;
+- thecore_background_jobs `AdminConstraint` (`warden.authenticate(scope: :user)` for `/jobs`);
+- `LoginFailureThrottle` (this gem) counts the 401 answers of `POST /users/sign_in`, not a 500.
+
+| id | risk | status | test |
+| --- | --- | --- | --- |
+| AUTH-046 | security | proposed | existing, not id-named: `test/locked_user_web_login_test.rb` |
+| AUTH-047 | security | proposed | existing, not id-named: `test/locked_user_web_login_test.rb` |
+| AUTH-048 | other | proposed | |
+| AUTH-049 | external integrations | proposed | |
+| AUTH-050 | external integrations | proposed | |
+| AUTH-051 | security | proposed | |
+| AUTH-052 | data integrity | proposed | |
+| AUTH-053 | host contract | proposed | |
+| AUTH-054 | security | proposed | |
+| AUTH-055 | external integrations | proposed | |
+| AUTH-056 | data integrity | proposed | |
+| AUTH-057 | security | proposed | existing, not id-named: `test/user_password_confirmation_test.rb` |
+| AUTH-058 | data integrity | proposed | |
+| AUTH-059 | security | proposed | |
+| AUTH-060 | host contract | proposed | |
+| AUTH-061 | security | proposed | |
+
+**AUTH-046 Local sign-in.** Given a user `mario@example.com` with password `Local-Pass-123!`, when
+`POST /users/sign_in` with that email (also as ` MARIO@Example.com `, with the host's Devise keys) and
+password, then `302` to the host's `after_sign_in_path_for`, flash `Signed in successfully.`,
+`sign_in_count` 1; with `remember_me=1` the `remember_user_token` cookie is set.
+
+**AUTH-047 Refusal.** When `POST /users/sign_in` with a wrong password, a blank password, an unknown
+email, or the right password of a locked user (local or LDAP), and no LDAP server authenticates it,
+then `401`, the sign-in form again, flash `Invalid credentials or password.`, nobody signed in.
+
+**AUTH-048 Malformed form.** When `POST /users/sign_in` without a `user` parameter, or with `user`
+as a String, then `500` (`params[:user][:email]` on a non-Hash).
+
+**AUTH-049 LDAP fallback.** Given the local strategy refused, when the password is not blank, then
+every `LdapServer`, `priority` ascending: bind as `admin_user`/`admin_password` (a refused bind:
+next server); search `base_dn` for `auth_field` equal to the email as typed (escaped by
+`Net::LDAP::Filter.eq`); bind as each found entry's DN with the password; the first entry that binds
+wins and the user from `align_user` is signed in (`302`). A blank password never reaches LDAP.
+
+**AUTH-050 Unreachable LDAP server.** Given an `LdapServer` that cannot be reached (127.0.0.1:1),
+when any sign-in fails locally (wrong password, unknown email), then `500`
+(`Errno::ECONNREFUSED`, not rescued) and no later server is tried; a right local password still
+signs in (LDAP is not reached).
+
+**AUTH-051 LDAP user record.** When LDAP authenticates an email, then `align_user` finds the user by
+the email exactly as typed, or builds one with a `generate_secure_password` password; sets
+`auth_source` to `"ldap <server id>"` (also on an existing local user, whose local password keeps
+working); saves with `validate: false`, and a save returning false is only printed
+(`Cannot save user …`) while the unsaved user is returned.
+
+**AUTH-052 LDAP email case.** Given `luigi@example.com` exists, when LDAP authenticates
+`Luigi@Example.com`, then a second user `Luigi@Example.com` is created (the case-insensitive
+uniqueness is a validation, skipped) and signed in.
+
+**AUTH-053 LDAP field mapping.** Given a server whose `name`, `surname`, `phone`, `code` columns
+name LDAP attributes, when `align_user`, then the host's `User#name`, `surname`, `phone`, `code`
+(only if the host has them) get the attribute's first value; an attribute missing from the entry
+writes `nil` over the stored value; a blank server field leaves the column alone. (Read, not probed.)
+
+**AUTH-054 LDAP groups.** When `align_user`, then for each `memberOf` value the first RDN's value
+(`CN=Supervisor,OU=G,DC=x` → `Supervisor`) becomes a `Role` (`find_or_create_by(name:)`) linked to
+the user once; a group named `Administrators`, `Domain Admins`, `Schema Admins`,
+`Enterprise Admins`, `admins` or `administrators` makes the user admin. Nothing is ever taken away:
+a user who leaves every group keeps admin and every role.
+
+**AUTH-055 Group name differing in case from a role.** Given a Role `planner`, when an entry has
+group `CN=Planner,…`, then `align_user` raises `ActiveRecord::NotNullViolation` (the new Role is
+invalid, unsaved, and its `RoleUser` has no `role_id`): the LDAP sign-in answers `500`.
+
+**AUTH-056 Blank email.** When `align_user("", entry, server)`, then a user with email `""` is saved
+(validations skipped).
+
+**AUTH-057 Password rules.** When a `User` is validated, then a password is refused shorter than
+`MIN_PASSWORD_LENGTH` (default 8) or longer than 128 (`Password is too short (minimum is 8
+characters)`), or, when not blank, without an uppercase letter, a lowercase letter, a digit and
+another character (`Password must contain at least one uppercase letter, one lowercase letter, one
+number and one special character`; `Abcdef1!` passes); on create, a confirmation is required; a
+different or missing confirmation gives two messages (`Confirm Password doesn't match Password` or
+`Confirm Password can't be blank`, and `Password passwords must match`).
+
+**AUTH-058 Email rules.** When a `User` is validated, then the email is required, unique in any case
+(`MARIO@example.com` → `has already been taken`, stored lowercased by the host's Devise keys) and
+must match `local@domain.tld` with a letters-only TLD of 2 or more: `a@b.co`, `a@b.co.uk`,
+`a+b@x.io` pass; `a@b.c`, `a@localhost` are invalid.
+
+**AUTH-059 Session timeout.** Given `SESSION_TIMEOUT_IN_MINUTES` (default 31), when a web session is
+idle longer, then Devise's timeoutable ends it (`User.timeout_in` 31 minutes).
+
+**AUTH-060 `User#authenticate`.** When `user.authenticate(password)`, then the user for the right
+password, `nil` otherwise (model_driven_api's API login).
+
+**AUTH-061 LDAP logging.** When LDAP is tried, then the debug log prints `server.inspect`, which
+includes `admin_password` in clear (true in the Dummy app and in MyApp ACME, both filtering
+`passw`), and the info log prints the email of every LDAP attempt.
+
+**Open questions**
+1. AUTH-048 `500` on a malformed form. (a) bug: answer like a wrong password (`401`, counted by the throttle); (b) `400`; (c) keep.
+2. AUTH-050 an unreachable LDAP server breaks every failed sign-in with a `500`. (a) bug: rescue `Net::LDAP::Error` and `SystemCallError` per server, log host and reason, go on to the next server, `401` if none authenticates; (b) keep.
+3. AUTH-052 LDAP creates a second user when the email differs in case. (a) bug: strip and downcase the email before LDAP and `align_user`, and find the user case-insensitively (plus a check of existing duplicates on Labs); (b) keep.
+4. AUTH-054 LDAP never removes roles nor admin. (a) keep (add-only, by design); (b) admin follows the admin groups (revoked when none), roles stay add-only; (c) full sync: roles created from LDAP groups follow the groups.
+5. AUTH-055 a group equal to a role except for case makes LDAP sign-in `500`. (a) bug: reuse the existing role matched case-insensitively; (b) keep.
+6. AUTH-051 a local user who also exists in LDAP can sign in with either password and becomes `auth_source "ldap <id>"`. (a) keep; (b) LDAP is tried only for users that are new or already LDAP; (c) both passwords keep working but `auth_source` doesn't change for a local user.
+7. AUTH-056 `align_user` saves a user with a blank email. (a) bug: refuse a blank email (nil, no user); (b) keep.
+8. AUTH-057 two messages for one wrong confirmation. (a) keep only Devise's message (drop the custom check where Devise already reports); (b) keep both.
+9. AUTH-061 `admin_password` in the debug log. (a) bug: log host, port and id only, never the server object; also stop logging the email at info (b) only the password part; (c) keep.
 
 ## Final abilities
 
