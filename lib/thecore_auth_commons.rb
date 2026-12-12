@@ -41,7 +41,13 @@ module ThecoreAuthCommons
   def self.admin_password_encryption
     return {} if ActiveRecord::Encryption.config.has_primary_key?
 
-    secret = Rails.application.key_generator.generate_key("thecore_auth_commons/ldap_server/admin_password", 32)
+    # Derived explicitly from SECRET_KEY_BASE (PBKDF2-SHA256, 1000 iterations), never through
+    # Rails.application.key_generator, whose digest follows the app's framework defaults and was not
+    # the same in a migration and in a running production process (3.16.2).
+    generator = ActiveSupport::KeyGenerator.new(
+      Rails.application.secret_key_base, iterations: 1000, hash_digest_class: OpenSSL::Digest::SHA256
+    )
+    secret = generator.generate_key("thecore_auth_commons/ldap_server/admin_password", 32)
     { key_provider: ActiveRecord::Encryption::KeyProvider.new(ActiveRecord::Encryption::Key.new(secret)) }
   end
 

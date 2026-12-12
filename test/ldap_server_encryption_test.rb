@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'minitest/mock'
 
 # AUTH-079 (#46): the LDAP admin password is encrypted at rest, with a key derived from
 # SECRET_KEY_BASE when the host has no Active Record encryption keys of its own.
@@ -59,6 +60,23 @@ class LdapServerEncryptionTest < ActiveSupport::TestCase
 
     assert_raises(ThecoreAuthCommons::LdapImportFailed) { Ldap::Importer.new(out: out).run }
     assert_includes out.string, "LDAP server #{server.id} (h:389) skipped: its admin password can't be read"
+  end
+
+  test 'AUTH-079 the key comes from SECRET_KEY_BASE alone, not from how the app builds its key generator' do
+    salt = 'thecore_auth_commons/ldap_server/admin_password'
+    generator = ActiveSupport::KeyGenerator.new(Rails.application.secret_key_base, iterations: 1000,
+                                                                                   hash_digest_class: OpenSSL::Digest::SHA256)
+    key = generator.generate_key(salt, 32)
+    server = LdapServer.create!(host: 'h', base_dn: 'dc=x')
+    store_raw(server, ActiveRecord::Encryption::Encryptor.new.encrypt('s3cret', key_provider:
+              ActiveRecord::Encryption::KeyProvider.new(ActiveRecord::Encryption::Key.new(key))))
+    other = ActiveSupport::CachingKeyGenerator.new(ActiveSupport::KeyGenerator.new('another secret', iterations: 2))
+
+    Rails.application.stub(:key_generator, other) do
+      encryption = ThecoreAuthCommons.admin_password_encryption
+      decrypted = ActiveRecord::Encryption::Encryptor.new.decrypt(raw_password(server), **encryption)
+      assert_equal 's3cret', decrypted
+    end
   end
 
   private

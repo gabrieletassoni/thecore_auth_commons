@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_auth_commons
 
-- **ATOM**: thecore_auth_commons, release line 3 (3.16.1)
+- **ATOM**: thecore_auth_commons, release line 3 (3.16.2)
 - **Last full audit**: 2026-12-12 (3.15.0)
 - **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53) · [Routes before Warden](#routes-before-warden) (confirmed) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
@@ -525,8 +525,9 @@ meant LDAPS without certificate verification and nothing else could be chosen.
 
 **AUTH-079 Stored admin password.** When an admin password is saved, then `ldap_servers.admin_password`
 holds it encrypted (Active Record Encryption, non-deterministic), with the host's Active Record
-encryption keys when it has them, else with a key derived from `SECRET_KEY_BASE` for this attribute
-only (every Labs host, 2026-12-12); reading it gives the clear text back. A password stored in clear
+encryption keys when it has them, else with a key derived from `SECRET_KEY_BASE` alone for this
+attribute (PBKDF2-SHA256, 1000 iterations, not the app's key generator: since 3.16.2; every Labs
+host, 2026-12-12); reading it gives the clear text back. A password stored in clear
 before 3.16.0 is still read, and the migration `EncryptLdapServerAdminPasswords` encrypts it. A
 password encrypted with another key (`SECRET_KEY_BASE` changed) is never raised:
 `admin_password_unreadable?` is true, `test_connection` fails with `The stored admin password can't be
