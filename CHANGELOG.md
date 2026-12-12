@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- Nobody creates or destroys an `Action` through an Ability, whatever the admin flag or a role grants: `FinalAbilities::ThecoreAuthCommons` (until now an admin could destroy one, with every permission using it, outside RailsAdmin) (#26, AUTH-040).
 - Unique indexes on `permissions (predicate_id, action_id, target_id)`, `role_users (role_id, user_id)` and `permission_roles (role_id, permission_id)`, with validations on the two link tables; the migration merges duplicates already stored (none on the Labs databases, 2026-12-12) (#25, AUTH-037, AUTH-039).
 - In development, a code reload no longer leaves every user (admin included) without permissions until restart: the host's `Ability` gets the concern in `config.to_prepare` (#24, AUTH-036).
 - `Predicate` accepts only `can` / `cannot` and `Action` only lowercase names; a stored permission with any other predicate is skipped and logged instead of raising `NoMethodError` on every request of its role (#23, AUTH-035).

@@ -68,6 +68,31 @@ class PermissionLinksTest < ActiveSupport::TestCase
     assert_nothing_raised { run_migration }
   end
 
+  test 'AUTH-040 destroying a vocabulary row, a role, a permission or a user takes its dependants' do
+    readers = permission('can', 'read', 'user')
+    writers = permission('cannot', 'update', 'role')
+    @role.permissions << readers << writers
+    @user.roles << @role
+
+    Predicate.find_by!(name: 'cannot').destroy
+    assert_equal [readers.id], Permission.pluck(:id)
+    assert_equal [readers.id], PermissionRole.pluck(:permission_id)
+
+    readers.destroy
+    assert_empty PermissionRole.all
+
+    other = permission('can', 'read', 'role')
+    @role.permissions << other
+    @role.destroy
+    assert_empty RoleUser.all
+    assert_empty PermissionRole.all
+    assert Permission.exists?(other.id)
+
+    @user.roles << Role.create!(name: 'again')
+    @user.destroy
+    assert_empty RoleUser.all
+  end
+
   private
 
   def drop_indexes
