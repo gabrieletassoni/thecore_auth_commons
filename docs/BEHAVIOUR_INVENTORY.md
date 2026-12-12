@@ -232,7 +232,7 @@ Callers outside this gem:
 | AUTH-052 | data integrity | confirmed | `test/sign_in_test.rb`, `test/merge_case_duplicate_users_test.rb` |
 | AUTH-053 | host contract | confirmed | |
 | AUTH-054 | security | disputed: [#34](https://github.com/gabrieletassoni/thecore_auth_commons/issues/34) | |
-| AUTH-055 | external integrations | disputed: [#35](https://github.com/gabrieletassoni/thecore_auth_commons/issues/35) | |
+| AUTH-055 | external integrations | confirmed | `test/align_user_test.rb` |
 | AUTH-056 | data integrity | disputed: [#36](https://github.com/gabrieletassoni/thecore_auth_commons/issues/36) | |
 | AUTH-057 | security | disputed: [#36](https://github.com/gabrieletassoni/thecore_auth_commons/issues/36) | existing, not id-named: `test/user_password_confirmation_test.rb` |
 | AUTH-058 | data integrity | confirmed | |
@@ -296,10 +296,11 @@ the user once; a group named `Administrators`, `Domain Admins`, `Schema Admins`,
 a user who leaves every group keeps admin and every role.
 *Intended* (maintainer, 2026-12-12, [#34](https://github.com/gabrieletassoni/thecore_auth_commons/issues/34)): full sync: the roles LDAP linked follow the groups (removed when the user leaves the group), hand-assigned roles are never touched, admin follows the admin groups within the last-admin rules; the entries for the marker are written with the maintainer before `/tdd`.
 
-**AUTH-055 Group name differing in case from a role.** *Today*: Given a Role `planner`, when an entry has
-group `CN=Planner,…`, then `align_user` raises `ActiveRecord::NotNullViolation` (the new Role is
-invalid, unsaved, and its `RoleUser` has no `role_id`): the LDAP sign-in answers `500`.
-*Intended* (maintainer, 2026-12-12, [#35](https://github.com/gabrieletassoni/thecore_auth_commons/issues/35)): the group links the existing Role matched case-insensitively, no new Role.
+**AUTH-055 Group name differing in case from a role.** Given a Role `planner`, when an entry has
+group `CN=Planner,…`, then `align_user` links the existing `planner` (matched in any letter case) and
+creates no Role. Fixed in 3.16.0
+([#35](https://github.com/gabrieletassoni/thecore_auth_commons/issues/35)): before it the exact-name
+lookup built an invalid Role and the link raised `ActiveRecord::NotNullViolation` (LDAP sign-in `500`).
 
 **AUTH-056 Blank email.** *Today*: When `align_user("", entry, server)`, then a user with email `""` is saved
 (validations skipped).
