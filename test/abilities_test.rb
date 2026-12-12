@@ -72,6 +72,19 @@ class AbilitiesTest < ActiveSupport::TestCase
     assert Ability.new(worker).can?(:read, Role)
   end
 
+  test 'AUTH-034 a target names a model, else it is a Symbol' do
+    {
+      'user' => User, 'users' => User, 'User' => User, 'role_user' => RoleUser,
+      'thecore_settings/setting' => ThecoreSettings::Setting,
+      'all' => :all, 'dashboard' => :dashboard, 'nonexistent_thing' => :nonexistent_thing, 'file' => :file
+    }.each_with_index do |(name, subject), i|
+      reader = user("reader#{i}@example.com")
+      reader.roles << role("reader#{i}", permission('can', 'read', name))
+
+      assert Ability.new(reader).can?(:read, subject), "#{name} should grant read on #{subject.inspect}"
+    end
+  end
+
   private
 
   def user(email, admin: false)

@@ -26,9 +26,15 @@ module ThecoreAuthCommonsCanCanCanConcern
     # E.g. can :manage, :all
     def thecore_apply_role_permissions(user)
       ::Permission.joins(roles: :users).where(users: { id: user.id }).order(:id).each do |permission|
-        target = permission.target.name.classify.constantize rescue permission.target.name.to_sym
-        send(permission.predicate.name.to_sym, permission.action.name.to_sym, target)
+        send(permission.predicate.name.to_sym, permission.action.name.to_sym, thecore_permission_subject(permission.target.name))
       end
+    end
+
+    # A Target names a model (user, users, User, thecore_settings/setting), else it is a Symbol
+    # (all, dashboard): never another Ruby constant, so `file` is :file, not File (AUTH-034).
+    def thecore_permission_subject(name)
+      constant = name.classify.safe_constantize
+      constant.is_a?(Class) && constant < ActiveRecord::Base ? constant : name.to_sym
     end
   end
 end
