@@ -546,17 +546,20 @@ someone types `rails ldap:sync_users` (or enqueues the job by hand).
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-081 | host contract | disputed: [#48](https://github.com/gabrieletassoni/thecore_auth_commons/issues/48) | existing, not id-named: `test/background_ldap_import_job_queue_test.rb` |
+| AUTH-081 | host contract | confirmed | `test/ldap_import_entry_points_test.rb` |
 | AUTH-082 | external integrations | confirmed | |
 | AUTH-083 | external integrations | confirmed | `test/ldap_import_test.rb` |
 | AUTH-084 | security | confirmed | `test/ldap_import_test.rb` |
 | AUTH-085 | security | confirmed | `test/ldap_import_test.rb` |
 | AUTH-086 | external integrations | confirmed | `test/ldap_import_test.rb` |
 
-**AUTH-081 Entry points.** *Today*: When `rails ldap:sync_users` runs or `BackgroundLdapImportJob` performs,
+**AUTH-081 Entry points.** When `rails ldap:sync_users` runs or `BackgroundLdapImportJob` performs,
 then `import_ldap_users_task` runs; the job goes on `ThecoreBackgroundJobs.queue_name(:default)`
-(`<COMPOSE_PROJECT_NAME>_default`, `notset_default` when unset). Nothing enqueues or schedules it.
-*Intended* (maintainer, 2026-12-12, [#48](https://github.com/gabrieletassoni/thecore_auth_commons/issues/48), pair [thecore_ui_rails_admin#42](https://github.com/gabrieletassoni/thecore_ui_rails_admin/issues/42)): also a blank Setting `schedules.cron_for_background_ldap_import_job` seeded here (off until an admin sets it) and a RailsAdmin action that enqueues the job.
+(`<COMPOSE_PROJECT_NAME>_default`, `notset_default` when unset). The seeds create the Setting
+`schedules.cron_for_background_ldap_import_job` blank (off): a cron expression there makes
+thecore_background_jobs schedule the job; thecore_ui_rails_admin adds an action to enqueue it now
+(its #42). Fixed in 3.16.0 ([#48](https://github.com/gabrieletassoni/thecore_auth_commons/issues/48)):
+before it nothing enqueued or scheduled the job.
 
 **AUTH-082 Import.** When the import runs, then for each server by priority: bind as admin (refused:
 prints `❌ Connessione fallita a <host>` and goes on); search `base_dn` with `(<auth_field>=*)`
