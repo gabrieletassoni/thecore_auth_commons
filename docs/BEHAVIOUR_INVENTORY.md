@@ -472,7 +472,7 @@ Callers outside this gem:
 | AUTH-075 | host contract | confirmed | existing, not id-named: `test/ldap_server_json_attrs_test.rb` |
 | AUTH-076 | external integrations | confirmed | existing, not id-named: `test/ldap_server_test_connection_test.rb` |
 | AUTH-077 | data integrity | confirmed | existing, not id-named: `test/ldap_server_removal_test.rb` |
-| AUTH-078 | security | disputed: [#43](https://github.com/gabrieletassoni/thecore_auth_commons/issues/43) | |
+| AUTH-078 | security | confirmed | `test/ldap_transport_test.rb` |
 | AUTH-079 | security | disputed: [#46](https://github.com/gabrieletassoni/thecore_auth_commons/issues/46) | |
 | AUTH-080 | host contract | disputed: [#45](https://github.com/gabrieletassoni/thecore_auth_commons/issues/45) | |
 
@@ -492,8 +492,8 @@ the same priority came in no fixed order.
 **AUTH-074 Write-only admin password.** When an `LdapServer` is serialized (`serializable_hash`,
 `as_json`, any `only`/`except`/`methods`), then `admin_password` is never in it; it is in
 `LdapServer.write_only_attributes`, not in `ransackable_attributes`, and has no index. JSON keys:
-`admin_user auth_field base_dn code created_at host id name phone port priority surname updated_at
-use_ssl`.
+`admin_user auth_field base_dn ca_certificate code created_at host id name phone port priority
+surname transport updated_at use_ssl` (`transport` and `ca_certificate` since 3.16.0, AUTH-078).
 
 **AUTH-075 `json_attrs`.** When the model loads without model_driven_api, then
 `LdapServer.json_attrs` is `{}` (a host or gem may set it).
@@ -507,11 +507,17 @@ reason; an unresolvable or refusing host → failure with the error's message; i
 `"ldap <its id>"` becomes `"local"` (record and roles kept, its LDAP links turned hand-made, AUTH-095; signing in again needs a local password
 set by hand); users of other servers are untouched.
 
-**AUTH-078 Transport.** *Today*: When any LDAP caller connects, then `use_ssl` true means LDAPS
-(`:simple_tls`) with empty `tls_options`, so the server certificate is not verified
-(`OpenSSL::SSL::VERIFY_NONE`); `use_ssl` false means plain LDAP, admin and user passwords sent in
-clear; StartTLS is not offered.
-*Intended* (maintainer, 2026-12-12, [#43](https://github.com/gabrieletassoni/thecore_auth_commons/issues/43)): a per-server transport: plain LDAP; LDAPS unverified; LDAPS verified against the customer's CA (PEM stored on the server); LDAPS verified against the system CAs; existing rows keep today's behaviour (`use_ssl` false → plain, true → unverified).
+**AUTH-078 Transport.** When any LDAP caller connects (sign-in, import, `test_connection`, all through
+`LdapServer#ldap`), then the server's `transport` decides: `plain` (in clear), `ldaps_unverified`
+(any certificate), `ldaps_customer_ca` (only certificates the customer's CA signed, its PEM in
+`ca_certificate`, for the server's host name), `ldaps_system_ca` (OpenSSL's default CAs and host-name
+check); a refused certificate is a failed bind for that server (`certificate verify failed`, the
+next server is tried, `test_connection` says why). `ldaps_customer_ca` requires a PEM certificate;
+any other transport name is invalid. `use_ssl` mirrors the transport (true for LDAPS); a client that
+sets only `use_ssl` gets its old meaning (true → `ldaps_unverified`, false → `plain`), and the
+migration gives existing servers the same. Fixed in 3.16.0
+([#43](https://github.com/gabrieletassoni/thecore_auth_commons/issues/43)): before it `use_ssl`
+meant LDAPS without certificate verification and nothing else could be chosen.
 
 **AUTH-079 Stored admin password.** *Today*: When an admin password is saved, then it is stored in clear in
 `ldap_servers.admin_password` (encryption is release/4, host ADR 0046).

@@ -1,5 +1,10 @@
 en:
   thecore_auth_commons:
+    ldap_transports:
+      plain: "LDAP in clear (e.g. 389)"
+      ldaps_unverified: "LDAPS, certificate not verified"
+      ldaps_customer_ca: "LDAPS, verified with the customer's CA"
+      ldaps_system_ca: "LDAPS, verified with the system CAs"
     oauth:
       # A refused OAuth sign-in: generic, never the email (AUTH-067)
       refused: "Your %{kind} account can't sign in here."
@@ -65,6 +70,8 @@ en:
         priority: Priority
         use_ssl: Use SSL?
         auth_field: Authentication Field
+        transport: Transport
+        ca_certificate: CA certificate (PEM)
       user:
         email: Email
         code: Code

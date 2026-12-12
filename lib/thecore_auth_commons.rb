@@ -134,16 +134,7 @@ module ThecoreAuthCommons
     LdapServer.all.each do |server|
       puts "Contatto server LDAP: #{server.host} (priorità: #{server.priority})"
 
-      ldap = Net::LDAP.new(
-        host: server.host,
-        port: server.port,
-        encryption: server.use_ssl ? :simple_tls : nil,
-        auth: {
-          method: :simple,
-          username: server.admin_user,
-          password: server.admin_password,
-        },
-      )
+      ldap = server.ldap(username: server.admin_user, password: server.admin_password)
 
       unless ldap.bind
         puts "❌ Connessione fallita a #{server.host}"
