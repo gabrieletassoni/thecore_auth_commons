@@ -469,10 +469,10 @@ Callers outside this gem:
 | --- | --- | --- | --- |
 | AUTH-072 | data integrity | confirmed | `test/ldap_server_fields_test.rb` |
 | AUTH-073 | external integrations | confirmed | `test/ldap_server_fields_test.rb` |
-| AUTH-074 | security | confirmed | existing, not id-named: `test/ldap_server_admin_password_test.rb` |
+| AUTH-074 | security | confirmed | `test/ldap_server_admin_password_test.rb` |
 | AUTH-075 | host contract | confirmed | `test/ldap_server_json_attrs_test.rb` |
-| AUTH-076 | external integrations | confirmed | existing, not id-named: `test/ldap_server_test_connection_test.rb` |
-| AUTH-077 | data integrity | confirmed | existing, not id-named: `test/ldap_server_removal_test.rb` |
+| AUTH-076 | external integrations | confirmed | `test/ldap_server_test_connection_test.rb` |
+| AUTH-077 | data integrity | confirmed | `test/ldap_server_removal_test.rb` |
 | AUTH-078 | security | confirmed | `test/ldap_transport_test.rb` |
 | AUTH-079 | security | confirmed | `test/ldap_server_encryption_test.rb` |
 

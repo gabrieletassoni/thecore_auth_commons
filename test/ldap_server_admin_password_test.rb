@@ -9,7 +9,7 @@ class LdapServerAdminPasswordTest < ActiveSupport::TestCase
                                  admin_user: "cn=admin", admin_password: "Ldap-S3cret")
   end
 
-  test "no serialization contains the admin password, whatever the options" do
+  test "AUTH-074 no serialization contains the admin password, whatever the options" do
     [@server.to_json,
      @server.to_json(only: [:host, :admin_password]),
      @server.to_json(methods: [:admin_password, :attributes, :attributes_before_type_cast]),
@@ -21,16 +21,23 @@ class LdapServerAdminPasswordTest < ActiveSupport::TestCase
     assert_equal "Ldap-S3cret", @server.reload.admin_password
   end
 
-  test "the admin password is declared write-only for the serializers that read columns" do
+  test "AUTH-074 the admin password is declared write-only for the serializers that read columns" do
     assert_equal %w[admin_password], LdapServer.write_only_attributes
   end
 
-  test "the admin password is not searchable" do
+  test "AUTH-074 the admin password is not searchable" do
     refute_includes LdapServer.ransackable_attributes, "admin_password"
     assert_includes LdapServer.ransackable_attributes, "host"
   end
 
-  test "the admin password has no index" do
+  test "AUTH-074 the admin password has no index" do
     refute ActiveRecord::Base.connection.index_exists?(:ldap_servers, :admin_password)
+  end
+
+  test "AUTH-074 the JSON keys of a server" do
+    server = LdapServer.create!(host: "h", base_dn: "dc=x", admin_password: "s3cret")
+
+    assert_equal %w[admin_user auth_field base_dn ca_certificate code created_at host id name phone port priority
+                    surname transport updated_at use_ssl], server.as_json.keys.sort
   end
 end
