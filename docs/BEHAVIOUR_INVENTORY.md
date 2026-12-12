@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_auth_commons
 
-- **ATOM**: thecore_auth_commons, release line 3 (3.14.1)
+- **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
 - **Seams**: Authorization, abilities and DB permissions (not drafted; [Final abilities](#final-abilities) only, ui_ra #36) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
