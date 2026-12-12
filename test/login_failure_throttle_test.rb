@@ -22,7 +22,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     ThecoreAuthCommons::LoginFailureThrottle.store = @default_store
   end
 
-  test "the 21st web login in a minute after 20 failures gets 429, even with the right password" do
+  test "AUTH-088 the 21st web login in a minute after 20 failures gets 429, even with the right password" do
     20.times do
       web_login "wrong", ip: ATTACKER
       assert_response :unauthorized
@@ -35,7 +35,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     assert_not_signed_in
   end
 
-  test "another IP is not limited" do
+  test "AUTH-088 another IP is not limited" do
     20.times { web_login "wrong", ip: ATTACKER }
 
     web_login PASSWORD, ip: "198.51.100.7"
@@ -43,7 +43,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
-  test "the limit is lifted when the minute is over" do
+  test "AUTH-088 the limit is lifted when the minute is over" do
     20.times { web_login "wrong", ip: ATTACKER }
 
     travel 1.minute
@@ -52,7 +52,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
-  test "successful logins never count" do
+  test "AUTH-087 successful logins never count" do
     25.times do
       web_login PASSWORD, ip: ATTACKER
       assert_redirected_to root_path
@@ -60,7 +60,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "failures on the API login count toward the same limit and get 429 as JSON" do
+  test "AUTH-087 failures on the API login count toward the same limit and get 429 as JSON" do
     10.times { web_login "wrong", ip: ATTACKER }
     10.times do
       api_login "wrong", ip: ATTACKER
@@ -73,7 +73,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     assert_equal "application/json", response.media_type
   end
 
-  test "a forged X-Forwarded-For from an untrusted address does not dodge the limit" do
+  test "AUTH-089 a forged X-Forwarded-For from an untrusted address does not dodge the limit" do
     20.times { |i| web_login "wrong", ip: ATTACKER, forwarded_for: "192.0.2.#{i + 1}" }
 
     web_login PASSWORD, ip: ATTACKER, forwarded_for: "192.0.2.99"
@@ -81,7 +81,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     assert_response :too_many_requests
   end
 
-  test "behind a trusted proxy each client is counted on its own address" do
+  test "AUTH-089 behind a trusted proxy each client is counted on its own address" do
     20.times { web_login "wrong", ip: "10.0.0.2", forwarded_for: ATTACKER }
 
     web_login PASSWORD, ip: "10.0.0.2", forwarded_for: "198.51.100.7"
@@ -92,7 +92,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     assert_response :too_many_requests
   end
 
-  test "other routes, the sign-in form included, are never limited" do
+  test "AUTH-087 other routes, the sign-in form included, are never limited" do
     20.times { web_login "wrong", ip: ATTACKER }
 
     get new_user_session_path, env: { "REMOTE_ADDR" => ATTACKER }
@@ -101,7 +101,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_user_session_path
   end
 
-  test "the limit is lowered per installation and 0 turns it off" do
+  test "AUTH-088 the limit is lowered per installation and 0 turns it off" do
     with_env("THECORE_LOGIN_FAILURES_PER_MINUTE" => "3") do
       3.times { web_login "wrong", ip: ATTACKER }
       web_login PASSWORD, ip: ATTACKER
@@ -115,7 +115,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "refused OAuth callbacks count, and then the callback gets 429 too" do
+  test "AUTH-087 refused OAuth callbacks count, and then the callback gets 429 too" do
     @user.update!(locked: true)
     20.times do
       oauth_callback ip: ATTACKER
@@ -128,7 +128,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     assert_response :too_many_requests
   end
 
-  test "in the test environment nothing is counted unless a test sets a store" do
+  test "AUTH-090 in the test environment nothing is counted unless a test sets a store" do
     ThecoreAuthCommons::LoginFailureThrottle.store = nil
 
     25.times { web_login "wrong", ip: ATTACKER }
@@ -138,7 +138,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
   end
 
   # S2.2 (thecore_background_jobs#5, ADR 0017): no Redis, every installation runs one Puma process.
-  test "outside the test environment the limit triggers with no Redis available" do
+  test "AUTH-090 outside the test environment the limit triggers with no Redis available" do
     ThecoreAuthCommons::LoginFailureThrottle.store = nil
     log = StringIO.new
     logger = Rails.logger
@@ -161,7 +161,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     Rails.logger = logger
   end
 
-  test "failures from concurrent requests are all counted (one process, many Puma threads)" do
+  test "AUTH-090 failures from concurrent requests are all counted (one process, many Puma threads)" do
     ThecoreAuthCommons::LoginFailureThrottle.store = nil
     wrong_password = ->(_env) { [401, {}, ["unauthorized"]] }
     throttle = ThecoreAuthCommons::LoginFailureThrottle.new(wrong_password)

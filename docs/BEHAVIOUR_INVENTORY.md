@@ -619,10 +619,10 @@ model_driven_api's API login answers 401 on a refusal, which this counts.
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-087 | security | confirmed | existing, not id-named: `test/login_failure_throttle_test.rb` |
-| AUTH-088 | security | confirmed | existing, not id-named: `test/login_failure_throttle_test.rb` |
-| AUTH-089 | security | confirmed | existing, not id-named: `test/login_failure_throttle_test.rb` |
-| AUTH-090 | host contract | confirmed | existing, not id-named: `test/login_failure_throttle_test.rb` |
+| AUTH-087 | security | confirmed | `test/login_failure_throttle_test.rb`, `test/login_failure_throttle_paths_test.rb` |
+| AUTH-088 | security | confirmed | `test/login_failure_throttle_test.rb`, `test/login_failure_throttle_paths_test.rb` |
+| AUTH-089 | security | confirmed | `test/login_failure_throttle_test.rb` |
+| AUTH-090 | host contract | confirmed | `test/login_failure_throttle_test.rb` |
 | AUTH-091 | security | confirmed | `test/login_failure_throttle_paths_test.rb` |
 | AUTH-092 | other | confirmed | `test/login_failure_throttle_paths_test.rb` |
 
