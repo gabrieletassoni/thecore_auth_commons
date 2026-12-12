@@ -49,6 +49,23 @@ class LoginFailureThrottlePathsTest < ActiveSupport::TestCase
                  JSON.parse(call('/api/v2/authenticate', method: 'POST', language: 'it').last.join))
   end
 
+  test 'AUTH-087 a 500 is not a failure' do
+    broken = ThecoreAuthCommons::LoginFailureThrottle.new(->(_env) { [500, {}, ['boom']] })
+    21.times { broken.call(Rack::MockRequest.env_for('/users/sign_in', method: 'POST', 'REMOTE_ADDR' => '203.0.113.7')) }
+
+    assert_equal 500, broken.call(Rack::MockRequest.env_for('/users/sign_in', method: 'POST',
+                                                                              'REMOTE_ADDR' => '203.0.113.7')).first
+  end
+
+  test 'AUTH-088 a negative or non-numeric limit means 20' do
+    %w[-3 abc].each do |value|
+      ENV['THECORE_LOGIN_FAILURES_PER_MINUTE'] = value
+      assert_equal 20, ThecoreAuthCommons::LoginFailureThrottle.limit, value
+    end
+  ensure
+    ENV.delete('THECORE_LOGIN_FAILURES_PER_MINUTE')
+  end
+
   private
 
   def call(path, method: 'GET', ip: '203.0.113.9', language: nil)
