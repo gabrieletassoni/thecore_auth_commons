@@ -1,5 +1,6 @@
 class LdapServer < ApplicationRecord
-  default_scope { order(priority: :asc) }
+  # Tried by priority, then by id: the same order every time (AUTH-073)
+  default_scope { order(priority: :asc, id: :asc) }
 
   # Associations
   include Api::LdapServer
@@ -8,6 +9,10 @@ class LdapServer < ApplicationRecord
   # Validations
   validates :host, presence: true
   validates :base_dn, presence: true
+  validates :port, numericality: { only_integer: true, in: 1..65_535 }
+  validates :priority, numericality: { only_integer: true }
+  validates :auth_field, presence: true
+  validate :host_and_base_dn_unique_in_any_case
 
   # Callbacks
   # Users imported from this server outlive it: they become local users, same record and roles,
@@ -83,6 +88,12 @@ class LdapServer < ApplicationRecord
   end
 
   private
+
+  # The same directory twice (host in any letter case, same base DN) is one server (AUTH-072).
+  def host_and_base_dn_unique_in_any_case
+    twin = self.class.unscoped.where("lower(host) = ?", host.to_s.downcase).where(base_dn: base_dn).where.not(id: id)
+    errors.add(:host, :taken) if twin.exists?
+  end
 
   # Destroying the users here used to strip their roles even when the destroy was refused: a
   # User's dependents are destroyed before any later before_destroy guard aborts, and the
