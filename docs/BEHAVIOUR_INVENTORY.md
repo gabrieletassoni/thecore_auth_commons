@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -392,6 +392,83 @@ any value the strategy accepts, `common` or `organizations` included (multi-tena
 completes the callback, then a user is created and signed in; with no role it holds no ability
 (AUTH-031), but it exists, appears in the users list and has a session.
 *Intended* (maintainer, 2026-12-12, [#39](https://github.com/gabrieletassoni/thecore_auth_commons/issues/39)): only emails of `OAUTH_ALLOWED_DOMAINS` (comma-separated, any case) may create a user through OAuth; unset or blank, nobody is created and only existing users sign in; others are refused like AUTH-067.
+
+## LDAP servers
+
+The `LdapServer` model (`app/models/ldap_server.rb`, table `ldap_servers`), its API concern
+`Api::LdapServer` (`app/models/concerns/api/ldap_server.rb`, `json_attrs`) and RailsAdmin concern
+`RailsAdmin::LdapServer` (`app/models/concerns/rails_admin/ldap_server.rb`); the connection options
+every LDAP caller builds from it (`Ldap::Authenticator`, `import_ldap_users_task`,
+`test_connection`). How a server is used to sign in is in [Local and LDAP sign-in](#local-and-ldap-sign-in).
+Probed in the Dummy app on PostgreSQL (2026-12-12); net-ldap 0.21.0 read. Labs (2026-12-12): one
+server only, on myapp3dev-acme (no SSL, 6 LDAP users); none elsewhere.
+
+Callers outside this gem:
+- thecore_ui_rails_admin `test_ldap_server` member action (`LdapServer.find`, `test_connection`,
+  `Ldap::Authenticator#auth_on_single_server`) and the RailsAdmin CRUD;
+- model_driven_api CRUD (`/api/v2/ldap_servers`, v3): `write_only_attributes` read by its
+  serializers (`Api::ResourceAttributeSet`, `request_json_attrs`), `ransackable_attributes` for v3
+  filters.
+
+| id | risk | status | test |
+| --- | --- | --- | --- |
+| AUTH-072 | data integrity | proposed | |
+| AUTH-073 | external integrations | proposed | |
+| AUTH-074 | security | proposed | existing, not id-named: `test/ldap_server_admin_password_test.rb` |
+| AUTH-075 | host contract | proposed | existing, not id-named: `test/ldap_server_json_attrs_test.rb` |
+| AUTH-076 | external integrations | proposed | existing, not id-named: `test/ldap_server_test_connection_test.rb` |
+| AUTH-077 | data integrity | proposed | existing, not id-named: `test/ldap_server_removal_test.rb` |
+| AUTH-078 | security | proposed | |
+| AUTH-079 | security | proposed | |
+| AUTH-080 | host contract | proposed | |
+
+**AUTH-072 Fields.** When an `LdapServer` is validated, then `host` and `base_dn` are required
+(`Host can't be blank`, `Base DN can't be blank`); a new one defaults to port `389`, priority `1`,
+`use_ssl` false, `auth_field` `userPrincipalName`. Nothing else is checked: port `-5`, priority
+`nil`, a blank `auth_field` (searched as `(=email)`), and a second server with the same host and
+base DN are all valid.
+
+**AUTH-073 Order.** When servers are listed (`LdapServer.all`, every LDAP caller), then by `priority`
+ascending (`default_scope`); servers with the same priority come in no fixed order (probe: `a`, `c`
+for two priority-1 servers created `a`, `c`).
+
+**AUTH-074 Write-only admin password.** When an `LdapServer` is serialized (`serializable_hash`,
+`as_json`, any `only`/`except`/`methods`), then `admin_password` is never in it; it is in
+`LdapServer.write_only_attributes`, not in `ransackable_attributes`, and has no index. JSON keys:
+`admin_user auth_field base_dn code created_at host id name phone port priority surname updated_at
+use_ssl`.
+
+**AUTH-075 `json_attrs`.** When the model loads without model_driven_api, then
+`LdapServer.json_attrs` is `{}` (a host or gem may set it).
+
+**AUTH-076 `test_connection`.** When `server.test_connection`, then a `ConnectionResult`: blank admin
+user or password → failure with `ldap_server.test_connection.no_admin_credentials`, without
+contacting the server; a bind that works → success; a refused bind → failure with the server's
+reason; an unresolvable or refusing host → failure with the error's message; it never raises.
+
+**AUTH-077 Removal.** When an `LdapServer` is destroyed, then every user with `auth_source`
+`"ldap <its id>"` becomes `"local"` (record and roles kept; signing in again needs a local password
+set by hand); users of other servers are untouched.
+
+**AUTH-078 Transport.** When any LDAP caller connects, then `use_ssl` true means LDAPS
+(`:simple_tls`) with empty `tls_options`, so the server certificate is not verified
+(`OpenSSL::SSL::VERIFY_NONE`); `use_ssl` false means plain LDAP, admin and user passwords sent in
+clear; StartTLS is not offered.
+
+**AUTH-079 Stored admin password.** When an admin password is saved, then it is stored in clear in
+`ldap_servers.admin_password` (encryption is release/4, host ADR 0046).
+
+**AUTH-080 RailsAdmin configuration.** Given RailsAdmin is loaded, when the model loads, then it is
+listed under the Settings label with the `fa fa-passport` icon and `admin_password` is a
+`:password` field (shown empty in the edit form; a blank submit keeps the stored value). The guard
+`respond_to?(:rails_admin)` is kind A (Optional integrations): the move to thecore_ui_rails_admin
+planned for its Phase A has not happened.
+
+**Open questions**
+1. AUTH-072 almost nothing is validated. (a) bug: port 1..65535, priority an integer, `auth_field` required, host + base DN unique; (b) only `auth_field` required (the blank one searches `(=email)`); (c) keep.
+2. AUTH-073 servers with the same priority come in any order. (a) bug: order by priority, then id; (b) keep.
+3. AUTH-078 LDAPS doesn't verify the certificate and plain LDAP sends passwords in clear. (a) bug: verify with the system CA store (`OpenSSL::SSL::SSLContext::DEFAULT_PARAMS`) plus an optional CA file setting, and offer StartTLS as an encryption choice; (b) only verify the certificate on LDAPS; (c) keep (customer LANs).
+4. AUTH-080 the RailsAdmin configuration still lives here. (a) move it now to thecore_ui_rails_admin (execution ticket pair, ADR 0014 kind A); (b) keep it here, drop the kind A plan.
 
 ## Final abilities
 
