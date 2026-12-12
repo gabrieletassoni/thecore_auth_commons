@@ -18,6 +18,13 @@ class LdapServer < ApplicationRecord
   # read it, nothing serializes it. `methods:` is dropped too, since attributes,
   # attributes_before_type_cast and friends would carry it, and LdapServer serializes no method.
   WRITE_ONLY_ATTRIBUTES = %w[admin_password].freeze
+  # Nor shown by inspect (logs, consoles, error reports): [FILTERED] (AUTH-061).
+  self.filter_attributes += WRITE_ONLY_ATTRIBUTES
+
+  # How logs name a server: never the object, which carries the admin password (AUTH-061).
+  def log_name
+    "LDAP server #{id} (#{host}:#{port})"
+  end
 
   # model_driven_api >= 3.17.0 leaves these out of v3's JSON:API serializers, which read the
   # columns directly instead of going through serializable_hash.

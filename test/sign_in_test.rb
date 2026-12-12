@@ -59,6 +59,19 @@ class SignInTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test 'AUTH-061 the LDAP log names servers by id, host and port, never the password nor the email' do
+    ldap_server('127.0.0.1', priority: 1, port: 1)
+    good = ldap_server('ldap.good', priority: 2)
+    FakeDirectory.entries['luigi@example.com'] = entry('luigi@example.com')
+    log = capture_log(:debug) { sign_in('luigi@example.com', LDAP_PASSWORD) }
+
+    assert_redirected_to '/'
+    assert_match(/LDAP server #{good.id} \(ldap\.good:389\)/, log)
+    assert_no_match(/s3cret/, log)
+    assert_no_match(/luigi@example\.com/, log.lines.grep(/LDAP|Authentication/).join)
+    assert_not_includes LdapServer.new(admin_password: 's3cret').inspect, 's3cret'
+  end
+
   private
 
   def sign_in(email, password)
@@ -78,10 +91,10 @@ class SignInTest < ActionDispatch::IntegrationTest
     end
   end
 
-  def capture_log
+  def capture_log(level = :info)
     log = StringIO.new
     original = Rails.logger
-    Rails.logger = ActiveSupport::Logger.new(log)
+    Rails.logger = ActiveSupport::Logger.new(log).tap { |logger| logger.level = level }
     yield
     log.string
   ensure

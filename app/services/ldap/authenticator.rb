@@ -1,5 +1,7 @@
 # app/services/ldap/authenticator.rb
 module Ldap
+  # Signs a user in against the LDAP servers, by priority (AUTH-049). Its log names a server only by
+  # id, host and port and never carries the email nor a password (AUTH-061).
   class Authenticator
     def initialize(email:, password:)
       @password = password
@@ -7,7 +9,7 @@ module Ldap
     end
 
     def auth_on_single_server(server)
-      Rails.logger.debug("LDAP: Trying to authenticate #{email} on server #{server.inspect}")
+      Rails.logger.debug("LDAP: binding as admin on #{server.log_name}")
       ldap = Net::LDAP.new(
         host: server.host,
         port: server.port,
@@ -19,35 +21,27 @@ module Ldap
         },
       )
 
-      Rails.logger.debug("LDAP: Binding to server #{server.inspect} ")
       unless ldap.bind
-        Rails.logger.debug("LDAP: Admin bind failed on server #{server.inspect}: #{ldap.get_operation_result.message}")
+        Rails.logger.debug("LDAP: admin bind refused on #{server.log_name}: #{ldap.get_operation_result.message}")
         return nil
       end
 
-      filter = Net::LDAP::Filter.eq(server.auth_field, email) # server.auth_field
-      treebase = server.base_dn
-
-      Rails.logger.debug("LDAP: Searching for user #{email} in base #{treebase} with filter #{filter.to_s}")
-      ldap.search(base: treebase, filter: filter) do |entry|
-        user_dn = entry.dn
-
-        # Prova autenticazione utente
+      filter = Net::LDAP::Filter.eq(server.auth_field, email)
+      ldap.search(base: server.base_dn, filter: filter) do |entry|
+        # The user's own bind checks the password
         user_ldap = Net::LDAP.new(
           host: server.host,
           port: server.port,
           encryption: server.use_ssl ? :simple_tls : nil,
           auth: {
             method: :simple,
-            username: user_dn,
+            username: entry.dn,
             password: password,
           },
         )
 
-        Rails.logger.debug("LDAP: Trying to bind as user #{user_dn} on server #{server.inspect}")
         return entry if user_ldap.bind
       end
-      Rails.logger.debug("LDAP: Authentication failed for #{email} on server #{server.inspect}")
       nil
     end
 
@@ -57,15 +51,14 @@ module Ldap
       LdapServer.all.each do |server|
         entry = auth_on_single_server(server)
         if entry
-          Rails.logger.info("Authentication: LDAP authentication succeeded for #{email} on server #{server.host}")
+          Rails.logger.info("Authentication: LDAP authentication succeeded on #{server.log_name}")
           return find_or_create_user(entry, server)
         else
-          Rails.logger.info("Authentication: LDAP authentication failed for #{email} on server #{server.host}")
+          Rails.logger.info("Authentication: LDAP authentication failed on #{server.log_name}")
         end
       rescue Net::LDAP::Error, SystemCallError => e
         # A server that can't be reached is skipped: the next one may answer (AUTH-050).
-        Rails.logger.warn("LDAP server #{server.id} (#{server.host}:#{server.port}) unreachable: " \
-                          "#{e.class}: #{e.message}")
+        Rails.logger.warn("#{server.log_name} unreachable: #{e.class}: #{e.message}")
       end
 
       nil
