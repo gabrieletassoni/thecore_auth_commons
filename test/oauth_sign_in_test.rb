@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require_relative 'support/oauth_callback'
 
 # Seam "OAuth sign-in": the callback (AUTH-062..071), reached through the Dummy app's
 # test_oauth/google route with request.env['omniauth.auth'] set as OmniAuth would.
 class OauthSignInTest < ActionDispatch::IntegrationTest
+  include OauthCallback
+
   PASSWORD = 'Local-Pass-123!'
 
   teardown { I18n.reload! }
@@ -50,68 +53,45 @@ class OauthSignInTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test 'AUTH-070 the first sign-in links the provider id to the user found by email' do
-    user = User.create!(email: 'anna@company.com', password: PASSWORD, password_confirmation: PASSWORD)
-
-    callback('anna@company.com', uid: 'g-1')
+  test 'AUTH-064 a new user of an allowed domain is created without admin nor role and signed in' do
+    with_allowed_domains('company.com') { callback(' New@Company.com ') }
 
     assert_redirected_to '/'
-    assert_equal %w[google g-1], user.reload.values_at(:oauth_provider, :oauth_uid)
+    assert_equal 'Successfully authenticated from Google account.', flash[:notice]
+    user = User.find_by!(email: 'new@company.com')
+    assert_equal ['google', false, []], [user.auth_source, user.admin, user.roles.to_a]
   end
 
-  test 'AUTH-070 once linked, the provider id finds the user, whatever email the provider sends' do
-    user = User.create!(email: 'anna@company.com', password: PASSWORD, password_confirmation: PASSWORD)
-    callback('anna@company.com', uid: 'g-1')
-    delete '/users/sign_out'
+  test 'AUTH-065 an existing user keeps password, admin flag and auth source, only the names change' do
+    admin = User.create!(email: 'boss@company.com', password: PASSWORD, password_confirmation: PASSWORD, admin: true)
 
-    callback('anna.renamed@company.com', uid: 'g-1')
+    callback('Boss@Company.com', name: 'Big', surname: 'Boss')
 
     assert_redirected_to '/'
-    assert_equal 'anna@company.com', user.reload.email
-    assert_not User.exists?(email: 'anna.renamed@company.com')
+    admin.reload
+    assert_equal ['Big', 'Boss', true, 'local'], [admin.name, admin.surname, admin.admin, admin.auth_source]
+    assert admin.valid_password?(PASSWORD)
   end
 
-  test 'AUTH-070 another provider id with a linked email is refused' do
-    User.create!(email: 'anna@company.com', password: PASSWORD, password_confirmation: PASSWORD)
-    callback('anna@company.com', uid: 'g-1')
-    delete '/users/sign_out'
+  test 'AUTH-066 name and surname come from given_name, first_name or name and family_name, last_name or surname' do
+    user = User.create!(email: 'anna@company.com', password: PASSWORD, password_confirmation: PASSWORD)
+    [[{ given_name: 'G', first_name: 'F', name: 'N', family_name: 'FA', last_name: 'L', surname: 'S' }, %w[G FA]],
+     [{ first_name: 'F', name: 'N', last_name: 'L', surname: 'S' }, %w[F L]],
+     [{ name: 'N', surname: 'S' }, %w[N S]]].each do |info, expected|
+      get '/test_oauth/google', env: { 'omniauth.auth' => OmniAuth::AuthHash.new(
+        provider: 'google_oauth2', uid: 'uid-anna', info: info.merge(email: user.email)
+      ) }
+      assert_equal expected, user.reload.values_at(:name, :surname)
+      delete '/users/sign_out'
+    end
+  end
 
-    callback('anna@company.com', uid: 'g-2')
+  test 'AUTH-068 a locked user is refused with the wrong-password words' do
+    User.create!(email: 'anna@company.com', password: PASSWORD, password_confirmation: PASSWORD, locked: true)
+
+    callback('anna@company.com')
 
     assert_redirected_to new_user_session_path
-    assert_equal "Your Google account can't sign in here.", flash[:alert]
-  end
-
-  test 'AUTH-070 a user created by OAuth is linked at once' do
-    with_allowed_domains('company.com') { callback('new@company.com', uid: 'g-9') }
-
-    assert_equal %w[google g-9], User.find_by(email: 'new@company.com').values_at(:oauth_provider, :oauth_uid)
-  end
-
-  private
-
-  def with_allowed_domains(value)
-    original = ENV.fetch('OAUTH_ALLOWED_DOMAINS', nil)
-    value.nil? ? ENV.delete('OAUTH_ALLOWED_DOMAINS') : ENV['OAUTH_ALLOWED_DOMAINS'] = value
-    yield
-  ensure
-    original.nil? ? ENV.delete('OAUTH_ALLOWED_DOMAINS') : ENV['OAUTH_ALLOWED_DOMAINS'] = original
-  end
-
-  # Each account has its own provider id unless the test says otherwise.
-  def callback(email, name: 'Work', surname: 'Er', uid: "uid-#{email.to_s.strip.downcase}")
-    auth = OmniAuth::AuthHash.new(provider: 'google_oauth2', uid: uid,
-                                  info: { email: email, first_name: name, last_name: surname })
-    get '/test_oauth/google', env: { 'omniauth.auth' => auth }
-  end
-
-  def capture_log
-    log = StringIO.new
-    original = Rails.logger
-    Rails.logger = ActiveSupport::Logger.new(log)
-    yield
-    log.string
-  ensure
-    Rails.logger = original
+    assert_equal 'Invalid credentials or password.', flash[:alert]
   end
 end
