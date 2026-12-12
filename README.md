@@ -50,7 +50,7 @@ User ──< RoleUser >── Role ──< PermissionRole >── Permission
 
 ### How permissions are resolved
 
-At login, `Ability#initialize` runs three layers in order (CanCan **last-wins**):
+At login, `Ability#initialize` runs four layers in order (CanCan **last-wins**):
 
 1. `Abilities::ThecoreAuthCommons` — hardcoded base: admins get `can :manage, :all`; nobody can `create Action`; no one can destroy their own User record.
 2. All other `Abilities::*` modules defined in the host app or other engines.
@@ -62,6 +62,8 @@ self.send(predicate.name, action.name, target.name.classify.constantize)
 ```
 
 Permissions are applied in ascending `id` order, so a later `cannot` can override an earlier `can`.
+
+4. `FinalAbilities::*` — every class an engine defines in the `FinalAbilities` module (empty in this gem), in name order: rules no role permission can lift, such as thecore_ui_rails_admin's Settings and `Action` restrictions.
 
 ### Seeding
 

@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.14.1)
 - **Last full audit**: none
-- **Seams**: Authorization, abilities and DB permissions (not drafted) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: Authorization, abilities and DB permissions (not drafted; [Final abilities](#final-abilities) only, ui_ra #36) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -38,6 +38,18 @@ it answered false for every role; hosts had to query the roles directly.
 | id | given / when / then | risk | status | test |
 | --- | --- | --- | --- | --- |
 | AUTH-011 | given a user linked to a Role named `supervisor`, when `has_role?("supervisor")` or `has_role?(:supervisor)`, then true; for a role name the user is not linked to (existing or not), or for a user without roles, then false; the name matches in any letter case (Role names are unique in any case), otherwise exactly (`super`, `supervisor ` answer false) | correctness | confirmed | `test/user_has_role_test.rb` |
+
+## Final abilities
+
+`FinalAbilities` (`config/initializers/final_abilities.rb`, an empty module) and the last step of
+`ThecoreAuthCommonsCanCanCanConcern#initialize` (`config/initializers/concern_cancancan.rb`). New
+behaviour ([#21](https://github.com/gabrieletassoni/thecore_auth_commons/issues/21)) for [thecore_ui_rails_admin#36](https://github.com/gabrieletassoni/thecore_ui_rails_admin/issues/36)
+(thecore ADR 0014 kind B): a gem defines there the rules no database role permission may lift;
+thecore_ui_rails_admin defines `FinalAbilities::ThecoreUiRailsAdmin`.
+
+| id | given / when / then | risk | status | test |
+| --- | --- | --- | --- | --- |
+| AUTH-029 | given a user whose role has the permission `can manage all` and a class `FinalAbilities::X` that says `cannot :destroy, Role`, when `Ability.new(user)`, then `cannot?(:destroy, Role)` and still `can?(:update, Role)`: `FinalAbilities::*` classes are merged after the role permissions, in name order; the same rule in an `Abilities::*` class is lifted by the role (`can?(:destroy, Role)`), as before | security | confirmed | `test/final_abilities_test.rb` |
 
 ## Seeds and first admin
 
@@ -183,7 +195,7 @@ standard adoption (thecore_auth_commons#12, 2026-12-06) per thecore ADR 0014.
 | `app/models/concerns/rails_admin/ldap_server.rb:7` `respond_to?(:rails_admin)` | LDAP servers | A | moves to thecore_ui_rails_admin (navigation label and icon, write-only `admin_password` as a `:password` field), in its Phase A (thecore_ui_rails_admin#23), released as a pair |
 | `app/models/ldap_server.rb:38` `defined?(super)` in `ransackable_attributes` (Ransack, brought by model_driven_api) | LDAP servers | A (proposed) | the "`admin_password` is not ransackable" half belongs where Ransack is loaded: model_driven_api's Phase A (model_driven_api#9) decides between moving it there and a kind B hook; until then the guard stays (security behaviour, not deleted) |
 | `config/initializers/after_initialize.rb:7` `Ability` (unguarded: the host must define it) | Authorization | C | host contract: the host's `Ability` class, into which `ThecoreAuthCommonsCanCanCanConcern` is included; the Dummy app's `test/dummy/app/models/ability.rb` |
-| `config/initializers/concern_cancancan.rb:18` `permission.target.name.classify.constantize rescue permission.target.name.to_sym` | Authorization | C | host contract: `Target` rows name the host's models (seeded from `ApplicationRecord.subclasses`), else the rule applies to the symbol; present and absent cases to test from the Authorization seam |
+| `config/initializers/concern_cancancan.rb:26` `permission.target.name.classify.constantize rescue permission.target.name.to_sym` | Authorization | C | host contract: `Target` rows name the host's models (seeded from `ApplicationRecord.subclasses`), else the rule applies to the symbol; present and absent cases to test from the Authorization seam |
 | `lib/thecore_auth_commons.rb:44-45, 140-143` `respond_to?(:name=)`, `:surname=`, `:name`, `:surname`, `:phone`, `:code` on `User` | OAuth sign-in, LDAP user import | C | host contract: the host's migrations add `users.name`, `surname`, `phone`, `code` (MyApp: the myapp ATOM); this gem's migrations don't |
 | `db/seeds.rb:11` `ApplicationRecord.subclasses` (unguarded: the host must define it) | Seeds and first admin | C | host contract: `Target` rows name the host's models; the Dummy app's `test/dummy/app/models/application_record.rb` |
 | `sprockets-rails` only in the Gemfile | (thecore_background_jobs' jobs monitor) | C | host contract: the host's asset pipeline, which Mission Control - Jobs configures when the Dummy app boots |

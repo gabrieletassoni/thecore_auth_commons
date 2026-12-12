@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **`FinalAbilities`: rules the role permissions cannot lift** (#21, thecore_ui_rails_admin#36, AUTH-029). `Ability.new` now merges every class defined in the `FinalAbilities` module after the database role permissions, in name order. The module is empty here, so nothing changes until a gem defines a class in it (thecore_ui_rails_admin does, for its Settings and Action rules).
+
 ## [3.14.1] - 2026-12-11
 
 ### Fixed

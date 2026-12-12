@@ -10,7 +10,7 @@ CanCan "last wins" applies **only when `cannot` is involved**. Two `can` rules o
 
 ### Permission resolution order
 
-`Ability#initialize` executes three layers (CanCan **last-wins**):
+`Ability#initialize` executes four layers (CanCan **last-wins**):
 
 1. `Abilities::ThecoreAuthCommons` — admin gets `can :manage, :all`; no one can `create Action`; no one can destroy their own User record.
 2. All other `Abilities::*` constants defined anywhere in the app (discovered via `Abilities.constants(false)`).
@@ -20,6 +20,8 @@ CanCan "last wins" applies **only when `cannot` is involved**. Two `can` rules o
 self.send(predicate.name.to_sym, action.name.to_sym,
           target.name.classify.constantize rescue target.name.to_sym)
 ```
+
+4. **`FinalAbilities::*`**: every class defined in the `FinalAbilities` module (empty in this gem, `config/initializers/final_abilities.rb`), in name order. A gem puts there the rules no role permission may lift (thecore ADR 0014 kind B; AUTH-029, thecore_ui_rails_admin#36): thecore_ui_rails_admin's `cannot`s on Settings and `Action`. Rules a role should be able to override stay in `Abilities::*`.
 
 The concern is injected at boot via `Ability.send(:include, ThecoreAuthCommonsCanCanCanConcern)` in `after_initialize.rb`. The host app's `Ability` class must exist; this engine does not define it.
 
