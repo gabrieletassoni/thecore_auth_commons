@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.15.0)
 - **Last full audit**: none
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (drafted; [Final abilities](#final-abilities) confirmed, ui_ra #36) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · Local and LDAP sign-in (not drafted) · OAuth sign-in (not drafted) · LDAP servers (not drafted) · LDAP user import (not drafted) · Failed-login limit (not drafted) · Routes before Warden (not drafted) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -71,22 +71,22 @@ Callers outside this gem:
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-030 | security | proposed | |
-| AUTH-031 | security | proposed | |
-| AUTH-032 | security | proposed | |
-| AUTH-033 | security | proposed | |
-| AUTH-034 | host contract | proposed | |
-| AUTH-035 | security | proposed | |
-| AUTH-036 | other | proposed | |
-| AUTH-037 | data integrity | proposed | |
-| AUTH-038 | data integrity | proposed | |
-| AUTH-039 | data integrity | proposed | |
-| AUTH-040 | data integrity | proposed | |
-| AUTH-041 | other | proposed | |
-| AUTH-042 | other | proposed | |
-| AUTH-043 | security | proposed | |
-| AUTH-044 | security | proposed | |
-| AUTH-045 | security | proposed | |
+| AUTH-030 | security | confirmed | |
+| AUTH-031 | security | confirmed | |
+| AUTH-032 | security | confirmed | |
+| AUTH-033 | security | confirmed | |
+| AUTH-034 | host contract | disputed: [#22](https://github.com/gabrieletassoni/thecore_auth_commons/issues/22) | |
+| AUTH-035 | security | disputed: [#23](https://github.com/gabrieletassoni/thecore_auth_commons/issues/23) | |
+| AUTH-036 | other | disputed: [#24](https://github.com/gabrieletassoni/thecore_auth_commons/issues/24) | |
+| AUTH-037 | data integrity | disputed: [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25) | |
+| AUTH-038 | data integrity | confirmed | |
+| AUTH-039 | data integrity | disputed: [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25) | |
+| AUTH-040 | data integrity | disputed: [#26](https://github.com/gabrieletassoni/thecore_auth_commons/issues/26) | |
+| AUTH-041 | other | confirmed | |
+| AUTH-042 | other | disputed: [#27](https://github.com/gabrieletassoni/thecore_auth_commons/issues/27) | |
+| AUTH-043 | security | confirmed | |
+| AUTH-044 | security | disputed: [#28](https://github.com/gabrieletassoni/thecore_auth_commons/issues/28) | |
+| AUTH-045 | security | disputed: [#29](https://github.com/gabrieletassoni/thecore_auth_commons/issues/29) | |
 
 **AUTH-030 Admin base rules.** Given a user with `admin: true` and no role, when `Ability.new(user)`,
 then `can?(:manage, :all)`, `cannot?(:create, Action)`, `can?(:update, action)` and
@@ -111,76 +111,75 @@ roles were assigned: `can manage user` (lower id) then `cannot destroy user` (hi
 `can manage role` (higher id) gives `can?(:update, Role)`. A change to the rows applies from the
 next `Ability.new` (every request), with no restart.
 
-**AUTH-034 Target names.** Given a permission whose `Target.name` is N, when it is applied, then the
+**AUTH-034 Target names.** *Today*: Given a permission whose `Target.name` is N, when it is applied, then the
 subject is `N.classify.constantize`, or the Symbol `N` when that raises: `user`, `users` and `User`
 → `User`; `role_user` → `RoleUser`; `thecore_settings/setting` → `ThecoreSettings::Setting`;
 `all` → `:all`; `dashboard` → `:dashboard`; `nonexistent_thing` → `:nonexistent_thing`. A name
 that is a non-model Ruby constant applies to that constant: `file` → `File` (`can?(:read, :file)`
 false).
+*Intended* (maintainer, 2026-12-12, [#22](https://github.com/gabrieletassoni/thecore_auth_commons/issues/22)): a name resolves to a constant only when it is an `ActiveRecord::Base` subclass, else the Symbol (`file` → `:file`).
 
-**AUTH-035 Predicate and Action names.** Given a permission, when it is applied, then
+**AUTH-035 Predicate and Action names.** *Today*: Given a permission, when it is applied, then
 `Predicate.name` is called as a method of the `Ability` with the Action name as a Symbol and the
 subject: `can` and `cannot` work; `foo` or `Can` make `Ability.new` raise
 `NoMethodError (undefined method 'foo' for an instance of Ability)` for every user holding that
 role, on every request that builds an Ability. The Action name is used as written: `Read` gives
 `can?(:Read, User)` true and `can?(:read, User)` false.
+*Intended* (maintainer, 2026-12-12, [#23](https://github.com/gabrieletassoni/thecore_auth_commons/issues/23)): `Predicate` validates `can` / `cannot`, `Action` validates a lowercase name, and the concern skips and logs a permission with any other predicate, so no request breaks.
 
-**AUTH-036 Code reload in development.** Given a development server with reloading on, when the code
+**AUTH-036 Code reload in development.** *Today*: Given a development server with reloading on, when the code
 reloads (any file changed), then `Ability` is a fresh class without the concern and its empty
 `initialize` runs: every user, admin included, holds 0 rules until the server restarts (MyTask IMAS:
 admin 26 rules before `reload!`, 0 after).
+*Intended* (maintainer, 2026-12-12, [#24](https://github.com/gabrieletassoni/thecore_auth_commons/issues/24)): the concern is included in `config.to_prepare`; after a reload an admin still `can?(:manage, :all)`.
 
-**AUTH-037 Permission rows.** Given a predicate, action and target, when `Permission.create`, then
+**AUTH-037 Permission rows.** *Today*: Given a predicate, action and target, when `Permission.create`, then
 predicate, action and target are required, and a second permission with the same three is invalid
 (`Predicate has already been taken`); there is no unique index behind it.
+*Intended* (maintainer, 2026-12-12, [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25)): a unique index on `permissions (predicate_id, action_id, target_id)`, after a dedupe migration.
 
 **AUTH-038 Role rows.** When `Role.create(name:)`, then a blank name is invalid and a name equal to an
 existing one in any letter case (`DUP` when `dup` exists) is invalid; the database has a unique
 index on `roles.name` (case-sensitive).
 
-**AUTH-039 Duplicate links.** Given a role already linked to a user, when it is linked again
+**AUTH-039 Duplicate links.** *Today*: Given a role already linked to a user, when it is linked again
 (`user.roles << role`), then a second `RoleUser` row is created (2 rows); the same holds for a
 permission linked twice to a role (2 `PermissionRole` rows). Abilities are unchanged by the
 duplicate.
+*Intended* (maintainer, 2026-12-12, [#25](https://github.com/gabrieletassoni/thecore_auth_commons/issues/25)): unique indexes on `role_users (role_id, user_id)` and `permission_roles (role_id, permission_id)` after a dedupe migration; a repeated link is a validation error.
 
-**AUTH-040 Cascades.** When a `Predicate`, `Action` or `Target` is destroyed, then its `Permission`s
+**AUTH-040 Cascades.** *Today*: When a `Predicate`, `Action` or `Target` is destroyed, then its `Permission`s
 and their `PermissionRole`s are destroyed (destroying the `cannot` predicate removed 4 permissions
 and 3 links); when a `Role` is destroyed, its `RoleUser` and `PermissionRole` rows go and its
 `Permission`s stay; when a `Permission` is destroyed, its `PermissionRole`s go; when a `User` is
 destroyed, its `RoleUser`s go. An admin may destroy `Action` rows (only `create` is refused by this
 gem; thecore_ui_rails_admin's final rules refuse destroy in RailsAdmin).
+*Intended* (maintainer, 2026-12-12, [#26](https://github.com/gabrieletassoni/thecore_auth_commons/issues/26)): this gem refuses `destroy` on `Action` in a `FinalAbilities` class, for every UI and API; the other cascades stay as written.
 
 **AUTH-041 Permission display name.** When `permission.display_name`, then predicate, action and the
 target's plural model name, translated with a titleized fallback, joined by spaces: `Can Update
 Users`, `Can Manage Time Table`, `Cannot Foo Bar All`; in Italian `Può Modificare Utenti`.
 
-**AUTH-042 Role display name.** When `role.display_name`, then `I18n.t(name.parameterize.underscore)`
+**AUTH-042 Role display name.** *Today*: When `role.display_name`, then `I18n.t(name.parameterize.underscore)`
 with the titleized name as fallback: `Pianificatore Senior` → `Pianificatore Senior`; a name equal
 to a top-level translation namespace returns that namespace: `admin` → a Hash
 (`{settings: {label: "Settings", …}}`, from thecore_settings' locale).
+*Intended* (maintainer, 2026-12-12, [#27](https://github.com/gabrieletassoni/thecore_auth_commons/issues/27)): the key is `roles.<name.parameterize.underscore>`, fallback the titleized name, always a String.
 
 **AUTH-043 Last admin.** Given exactly one user with `admin: true`, when it is saved with
 `admin: false`, then it is invalid: `Administrator? at least one user must be an administrator`.
 
-**AUTH-044 Locking.** Given a user being saved with `locked: true`, then it is refused only when it is
+**AUTH-044 Locking.** *Today*: Given a user being saved with `locked: true`, then it is refused only when it is
 the last unlocked user of any kind; the only admin can be locked while other unlocked non-admins
 exist (probe: saved), leaving nobody able to administer. The refusal's message key
 `validation.errors.cannot_lock_last_admin` has no translation in this gem's locales (read, not
 probed).
+*Intended* (maintainer, 2026-12-12, [#28](https://github.com/gabrieletassoni/thecore_auth_commons/issues/28)): locking is refused when the user is the last unlocked admin; `cannot_lock_last_admin` translated in en and it.
 
-**AUTH-045 Destroying the last admin.** Given exactly one admin, when it is destroyed, then it goes
+**AUTH-045 Destroying the last admin.** *Today*: Given exactly one admin, when it is destroyed, then it goes
 (0 admins left): the model doesn't refuse; only the ability (AUTH-030) stops an admin destroying
 itself.
-
-**Open questions**
-1. AUTH-034 `file` → `File`: a Target name that matches a core Ruby constant targets that constant. (a) keep; (b) only constants that are `ActiveRecord::Base` subclasses, else the Symbol; (c) drop the Symbol fallback too (unknown name = rule ignored).
-2. AUTH-035 any Predicate name is `send` to the Ability, and a wrong one breaks every request of that role. (a) keep; (b) `Predicate` validates name in `can` / `cannot`, and the concern skips (and logs) anything else; (c) (b) plus Action names validated lowercase.
-3. AUTH-036 permissions vanish after a code reload in development. (a) bug: include the concern in `config.to_prepare` so every reload gets it; (b) keep (dev only, restart).
-4. AUTH-037 / AUTH-039 no unique indexes on `permissions` (predicate, action, target), `role_users` (role, user), `permission_roles` (role, permission). (a) unique indexes + a dedupe migration (like ui_rails_admin #25); (b) only on the two link tables; (c) keep.
-5. AUTH-040 CLAUDE.md says "Never delete Action records", but this gem only refuses `create`. (a) also `cannot :destroy, Action` here (final for every UI and API); (b) keep, RailsAdmin already refuses; fix CLAUDE.md wording.
-6. AUTH-042 `admin` → Hash. (a) bug: look up under a namespace (e.g. `roles.<name>`) and always return a String; (b) keep, fallback String only when the result isn't a String.
-7. AUTH-044 locking the only admin is allowed. (a) bug: refuse locking the last unlocked admin (and add the missing translation); (b) keep the rule, only add the translation.
-8. AUTH-045 the last admin can be destroyed outside the ability. (a) bug: `before_destroy` refuses the last admin; (b) keep.
+*Intended* (maintainer, 2026-12-12, [#29](https://github.com/gabrieletassoni/thecore_auth_commons/issues/29)): a `before_destroy` refuses destroying the last admin, with a translated error.
 
 ## Final abilities
 
