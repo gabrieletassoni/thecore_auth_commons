@@ -376,15 +376,15 @@ Callers outside this gem:
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| AUTH-062 | host contract | confirmed | |
-| AUTH-063 | security | confirmed | existing, not id-named: `test/omniauth_request_methods_test.rb` |
-| AUTH-064 | security | confirmed | existing, not id-named: `test/check_user_test.rb` |
-| AUTH-065 | security | confirmed | existing, not id-named: `test/check_user_test.rb` |
-| AUTH-066 | host contract | confirmed | |
+| AUTH-062 | host contract | confirmed | `test/oauth_providers_test.rb` |
+| AUTH-063 | security | confirmed | `test/omniauth_request_methods_test.rb` |
+| AUTH-064 | security | confirmed | `test/oauth_sign_in_test.rb`, `test/check_user_test.rb` |
+| AUTH-065 | security | confirmed | `test/oauth_sign_in_test.rb`, `test/check_user_test.rb` |
+| AUTH-066 | host contract | confirmed | `test/oauth_sign_in_test.rb` |
 | AUTH-067 | other | confirmed | `test/oauth_sign_in_test.rb` |
-| AUTH-068 | security | confirmed | existing, not id-named: `test/locked_user_web_login_test.rb` |
+| AUTH-068 | security | confirmed | `test/oauth_sign_in_test.rb` |
 | AUTH-069 | security | confirmed | `test/oauth_sign_in_test.rb` |
-| AUTH-070 | security | confirmed | `test/oauth_sign_in_test.rb` |
+| AUTH-070 | security | confirmed | `test/oauth_identity_test.rb` |
 | AUTH-071 | security | confirmed | `test/oauth_sign_in_test.rb` |
 
 **AUTH-062 Providers from the environment.** Given `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` and
@@ -411,7 +411,7 @@ the host's `name`/`surname` change (when the host has them); password, `admin` a
 
 **AUTH-066 Name and surname keys.** When the callback reads the provider's info, then name is
 `given_name`, else `first_name`, else `name`; surname is `family_name`, else `last_name`, else
-`surname`. (Read, not probed: the Dummy `users` table has no such columns.)
+`surname`.
 
 **AUTH-067 Refusal.** Given a blank or missing email, or one the `User` validations refuse
 (`not-an-email`), when the callback runs, then nobody is signed in, `302` to the sign-in form, flash

@@ -12,14 +12,14 @@ class OmniauthRequestMethodsTest < ActiveSupport::TestCase
   # What a request the strategy doesn't handle falls through to.
   PASS_THROUGH_APP = ->(_env) { [404, {}, ["not an OmniAuth request"]] }
 
-  test "a GET to the request phase does not start the flow" do
+  test "AUTH-063 a GET to the request phase does not start the flow" do
     status, headers, = start_flow(method: "GET")
 
     assert_equal 404, status
     assert_no_match(/#{PROVIDER_HOST}/o, headers["Location"].to_s)
   end
 
-  test "a POST with the session's authenticity token redirects to the provider" do
+  test "AUTH-063 a POST with the session's authenticity token redirects to the provider" do
     token = SecureRandom.base64(32)
     status, headers, = start_flow(method: "POST", session: { csrf: token },
                                   params: { "authenticity_token" => token })
@@ -28,7 +28,7 @@ class OmniauthRequestMethodsTest < ActiveSupport::TestCase
     assert_match(/#{PROVIDER_HOST}/o, headers["Location"])
   end
 
-  test "a POST without an authenticity token is refused" do
+  test "AUTH-063 a POST without an authenticity token is refused" do
     refused = ->(env) { [403, {}, [env["omniauth.error.type"].to_s]] }
     with_omniauth_config(on_failure: refused) do
       status, headers, body = start_flow(method: "POST")
@@ -38,7 +38,7 @@ class OmniauthRequestMethodsTest < ActiveSupport::TestCase
     end
   end
 
-  test "GET is neither allowed nor silenced" do
+  test "AUTH-063 GET is neither allowed nor silenced" do
     assert_equal [:post], OmniAuth.config.allowed_request_methods.map(&:to_sym)
     assert_not OmniAuth.config.silence_get_warning
   end

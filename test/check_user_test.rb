@@ -5,7 +5,7 @@ require "test_helper"
 class CheckUserTest < ActiveSupport::TestCase
   PASSWORD = "Local-Pass-123!".freeze
 
-  test "a new OAuth user of an allowed domain is created without admin" do
+  test "AUTH-064 a new OAuth user of an allowed domain is created without admin" do
     ENV["OAUTH_ALLOWED_DOMAINS"] = "example.com"
     user = ThecoreAuthCommons.check_user("new.user@example.com", "New", "User", "google")
 
@@ -16,7 +16,7 @@ class CheckUserTest < ActiveSupport::TestCase
     ENV.delete("OAUTH_ALLOWED_DOMAINS")
   end
 
-  test "an existing user keeps password, admin flag and auth source" do
+  test "AUTH-065 an existing user keeps password, admin flag and auth source" do
     existing = User.create!(email: "local@example.com", password: PASSWORD, password_confirmation: PASSWORD)
 
     user = ThecoreAuthCommons.check_user("Local@Example.com", "Local", "User", "google")
@@ -28,7 +28,7 @@ class CheckUserTest < ActiveSupport::TestCase
     assert_equal "local", existing.auth_source
   end
 
-  test "an existing admin stays admin" do
+  test "AUTH-065 an existing admin stays admin" do
     admin = User.create!(email: "boss@example.com", password: PASSWORD, password_confirmation: PASSWORD, admin: true)
 
     ThecoreAuthCommons.check_user(admin.email, "Boss", "User", "microsoft")
@@ -37,7 +37,7 @@ class CheckUserTest < ActiveSupport::TestCase
     assert admin.valid_password?(PASSWORD)
   end
 
-  test "a blank email gives no user" do
+  test "AUTH-067 a blank email gives no user" do
     assert_nil ThecoreAuthCommons.check_user(nil, "No", "Mail", "google")
     assert_nil ThecoreAuthCommons.check_user("", "No", "Mail", "google")
   end
