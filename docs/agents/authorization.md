@@ -26,7 +26,7 @@ send(predicate.name.to_sym, action.name.to_sym, thecore_permission_subject(targe
 
 "Final" means final among these four layers: a rule the host's own `Ability` adds after the concern's `initialize` (e.g. in a subclass or a method it calls later) still comes after them.
 
-The concern is injected at boot via `Ability.send(:include, ThecoreAuthCommonsCanCanCanConcern)` in `after_initialize.rb`. The host app's `Ability` class must exist; this engine does not define it.
+The concern is injected via `Ability.include(ThecoreAuthCommonsCanCanCanConcern)` in `config.to_prepare` (`after_initialize.rb`): at boot and again after every code reload in development, which replaces `Ability` with a fresh class (AUTH-036, #24; until 3.15.0 it was `after_initialize`, so a reload left everyone without rules). The host app's `Ability` class must exist; this engine does not define it.
 
 ### Multiple roles on the same user
 

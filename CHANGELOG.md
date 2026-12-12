@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- In development, a code reload no longer leaves every user (admin included) without permissions until restart: the host's `Ability` gets the concern in `config.to_prepare` (#24, AUTH-036).
 - `Predicate` accepts only `can` / `cannot` and `Action` only lowercase names; a stored permission with any other predicate is skipped and logged instead of raising `NoMethodError` on every request of its role (#23, AUTH-035).
 - A permission's target names a model or is a Symbol, never another Ruby constant: a Target `file` now grants on `:file`, not on Ruby's `File` (#22, AUTH-034).
 
