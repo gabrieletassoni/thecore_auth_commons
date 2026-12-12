@@ -21,6 +21,9 @@ require "thecore_auth_commons/engine"
 require "thecore/seed"
 
 module ThecoreAuthCommons
+  # Raised by the LDAP import when every server failed (AUTH-083): the job ends in error.
+  class LdapImportFailed < StandardError; end
+
   # The host's rule for who may receive an email OTP (OtpChallenge, #13): a lambda taking
   # `email:` and the request context as keywords, returning the subject or nil. Nil (the default)
   # issues no code to anyone.
@@ -136,41 +139,9 @@ module ThecoreAuthCommons
     puts(generated_password_file ? "Admin #{email} creato: password in #{generated_password_file}" : "Admin #{email} creato con la password di ADMIN_PASSWORD")
   end
 
+  # rake ldap:sync_users and BackgroundLdapImportJob (AUTH-081): see Ldap::Importer.
   def self.import_ldap_users_task
-    puts "== Avvio sincronizzazione utenti da LDAP =="
-
-    imported_count = 0
-
-    LdapServer.all.each do |server|
-      puts "Contatto server LDAP: #{server.host} (priorità: #{server.priority})"
-
-      if server.admin_password_unreadable?
-        puts "#{server.log_name} skipped: its admin password can't be read (SECRET_KEY_BASE changed?)"
-        next
-      end
-      ldap = server.ldap(username: server.admin_user, password: server.admin_password)
-
-      unless ldap.bind
-        puts "❌ Connessione fallita a #{server.host}"
-        next
-      end
-
-      filter = Net::LDAP::Filter.present(server.auth_field)
-      treebase = server.base_dn
-
-      ldap.search(base: treebase, filter: filter) do |entry|
-        email = entry[server.auth_field]&.first
-        next unless email
-
-        puts "Importando utente: #{email}"
-
-        # Password must contain at least one uppercase letter, one lowercase letter, one number and one special character
-        ThecoreAuthCommons.align_user email, entry, server
-        imported_count += 1
-      end
-    end
-
-    puts "== Completato. Utenti importati: #{imported_count} =="
+    Ldap::Importer.new.run
   end
 
   def self.align_user(email, entry, server)

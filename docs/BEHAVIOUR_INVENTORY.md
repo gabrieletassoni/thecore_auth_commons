@@ -548,9 +548,9 @@ someone types `rails ldap:sync_users` (or enqueues the job by hand).
 | --- | --- | --- | --- |
 | AUTH-081 | host contract | disputed: [#48](https://github.com/gabrieletassoni/thecore_auth_commons/issues/48) | existing, not id-named: `test/background_ldap_import_job_queue_test.rb` |
 | AUTH-082 | external integrations | confirmed | |
-| AUTH-083 | external integrations | disputed: [#49](https://github.com/gabrieletassoni/thecore_auth_commons/issues/49) | |
+| AUTH-083 | external integrations | confirmed | `test/ldap_import_test.rb` |
 | AUTH-084 | security | disputed: [#50](https://github.com/gabrieletassoni/thecore_auth_commons/issues/50) | |
-| AUTH-085 | security | disputed: [#49](https://github.com/gabrieletassoni/thecore_auth_commons/issues/49) | |
+| AUTH-085 | security | confirmed | `test/ldap_import_test.rb` |
 | AUTH-086 | external integrations | disputed: [#51](https://github.com/gabrieletassoni/thecore_auth_commons/issues/51) | |
 
 **AUTH-081 Entry points.** *Today*: When `rails ldap:sync_users` runs or `BackgroundLdapImportJob` performs,
@@ -567,10 +567,13 @@ server (`Contatto server LDAP: h (priorità: 1)`), `Importando utente: <email>` 
 or not (4 entries, one without `mail` → 3). Consequences of `align_user` today: `Luigi@Example.com`
 creates a second user next to `luigi@example.com`, a blank first value creates a user with email `""`.
 
-**AUTH-083 Unreachable server.** *Today*: Given a server that cannot be reached, when the import reaches it,
-then `Errno::ECONNREFUSED` stops the whole import (servers after it are not imported) and the job
-fails.
-*Intended* (maintainer, 2026-12-12, [#49](https://github.com/gabrieletassoni/thecore_auth_commons/issues/49)): rescued per server as #32, the next server imported; the run fails only when every server failed.
+**AUTH-083 Failing server.** Given a server that cannot be reached (or refuses the admin bind, or
+fails TLS), when the import reaches it, then it prints `LDAP server <id> (<host>:<port>) failed:
+<reason>` and goes on with the next server; the run raises
+`ThecoreAuthCommons::LdapImportFailed` (`every LDAP server failed`, the job ends in error) only when
+every server failed. Fixed in 3.16.0
+([#49](https://github.com/gabrieletassoni/thecore_auth_commons/issues/49)): before it
+`Errno::ECONNREFUSED` stopped the whole import.
 
 **AUTH-084 Users who left LDAP.** *Today*: Given a user imported earlier who is no longer in the directory
 (removed or disabled), when the import runs, then the user is untouched: still unlocked, same
@@ -578,9 +581,11 @@ roles, same admin flag. (A disabled directory account can't sign in through LDAP
 bind, but a local password set by hand still works.)
 *Intended* (maintainer, 2026-12-12, [#50](https://github.com/gabrieletassoni/thecore_auth_commons/issues/50)): after a complete, untruncated search, that server's users not returned, and those disabled in AD (`userAccountControl` bit 2), are locked, within the last-admin rule.
 
-**AUTH-085 Output.** *Today*: When the import runs, then every imported email is printed to standard output
-(the worker's log when run as the job).
-*Intended* (maintainer, 2026-12-12, [#49](https://github.com/gabrieletassoni/thecore_auth_commons/issues/49)): counts and the server's id or host only, no email.
+**AUTH-085 Output.** When the import runs, then it prints a start line with the number of servers,
+one line per server with its counts (`LDAP server <id> (<host>:<port>): 2 imported, 0 not saved, 1
+skipped`; more counts in AUTH-084), and `== Done: <n> users imported ==`: no email. Fixed in 3.16.0
+([#49](https://github.com/gabrieletassoni/thecore_auth_commons/issues/49)): before it every imported
+email was printed, in Italian lines.
 
 **AUTH-086 Large directories.** *Today*: When the directory holds more entries than the server's size limit
 (Active Directory: 1000 by default), then the single unpaged search returns only the first ones and
