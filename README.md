@@ -54,7 +54,7 @@ User ──< RoleUser >── Role ──< PermissionRole >── Permission
 
 At login, `Ability#initialize` runs four layers in order (CanCan **last-wins**):
 
-1. `Abilities::ThecoreAuthCommons` — hardcoded base: admins get `can :manage, :all`; nobody can `create Action`; no one can destroy their own User record.
+1. `Abilities::ThecoreAuthCommons` — hardcoded base: admins get `can :manage, :all`; nobody can `create Action`; no one can destroy their own User record; every signed-in user may update the registered self-editable attributes of their own User record (below).
 2. All other `Abilities::*` modules defined in the host app or other engines.
 3. Database-driven permissions — every `Permission` linked to the current user (via their roles) is translated into a live CanCan call:
 
@@ -66,6 +66,17 @@ self.send(predicate.name, action.name, target.name.classify.constantize)
 Permissions are applied in ascending `id` order, so a later `cannot` can override an earlier `can`.
 
 4. `FinalAbilities::*` — every class an engine defines in the `FinalAbilities` module (empty in this gem), in name order: rules no role permission can lift, such as thecore_ui_rails_admin's Settings and `Action` restrictions.
+
+### Self-editable User attributes
+
+By default only an admin updates a User. Another ATOM or the host can let every signed-in user change some attributes of their **own** record (3.18.0, AUTH-098):
+
+```ruby
+# config/initializers/<gem>.rb of a SPOT ATOM or the host
+ThecoreAuthCommons.allow_self_edit(:plant_id)
+```
+
+This adds the attribute-level rule `can :update, User, [:plant_id], id: user.id`: the user's own record, those attributes only. Privilege, identity and Devise/LDAP/OAuth columns (`email`, `admin`, `locked`, `roles`, `role_ids`, `encrypted_password`, `auth_source`, …, anything with password/token/secret in its name) raise `ArgumentError`. thecore_ui_rails_admin (>= 3.14.0) keeps such a user out of RailsAdmin's edit form of their own record, which does not check attributes. The JSON API enforces attribute rules from **model_driven_api 3.26.0** (each changed attribute is authorized, MDA-141): a host that registers attributes must take both.
 
 ### Seeding
 
