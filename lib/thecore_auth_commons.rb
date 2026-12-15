@@ -35,6 +35,30 @@ module ThecoreAuthCommons
   mattr_accessor :otp_request_limit, default: 3
   mattr_accessor :otp_request_window, default: 30.minutes
 
+  # User attributes that never become self-editable (AUTH-098): privileges, identity and the columns
+  # Devise, LDAP and OAuth own. A name with password, token or secret in it is refused as well.
+  PROTECTED_USER_ATTRIBUTES = %w[
+    id email admin locked roles role_ids role_users encrypted_password reset_password_token
+    reset_password_sent_at remember_created_at failed_attempts unlock_token locked_at auth_source
+    admin_granted_by_ldap locked_by_ldap oauth_provider oauth_uid sign_in_count current_sign_in_at
+    last_sign_in_at current_sign_in_ip last_sign_in_ip lock_version created_at updated_at
+  ].freeze
+
+  # The User attributes any signed-in user may change on their own record (AUTH-098, #57), empty by
+  # default: then nobody but an admin updates a User, as before. Register them with allow_self_edit
+  # (e.g. a SPOT ATOM's initializer: `ThecoreAuthCommons.allow_self_edit(:plant_id)`). The rule is
+  # attribute-level (`can :update, User, attrs, id: user.id`): the JSON API enforces it per changed
+  # attribute from model_driven_api 3.26.0 (MDA-141), so a host takes both together.
+  mattr_accessor :self_editable_user_attributes, default: []
+
+  def self.allow_self_edit(*attributes)
+    names = attributes.flatten.map(&:to_s)
+    refused = names.select { |name| PROTECTED_USER_ATTRIBUTES.include?(name) || name.match?(/password|token|secret/i) }
+    raise ArgumentError, "#{refused.join(', ')} cannot be self-editable" if refused.any?
+
+    self.self_editable_user_attributes = (self_editable_user_attributes + names).uniq
+  end
+
   # How LdapServer#admin_password is encrypted (AUTH-079): with the host's Active Record encryption
   # keys when it has them, else with a key derived from SECRET_KEY_BASE for this attribute only (no
   # new configuration on any host). A changed SECRET_KEY_BASE makes the stored password unreadable.

@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.18.0] - 2026-12-15
+
+### Added
+- **Self-editable User attributes** (#57, AUTH-098): `ThecoreAuthCommons.allow_self_edit(:plant_id)` lets every signed-in user update those attributes of their own User record (`can :update, User, attrs, id: user.id`); privilege, identity and secret columns can't be registered. Nothing registered (the default): abilities as before. The JSON API enforces the list per attribute from model_driven_api 3.26.0 (MDA-141): hosts take both.
+
 ## [3.17.0] - 2026-12-12
 
 ### Changed

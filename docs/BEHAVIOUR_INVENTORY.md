@@ -88,6 +88,7 @@ Callers outside this gem:
 | AUTH-044 | security | confirmed | `test/user_admin_test.rb` |
 | AUTH-045 | security | confirmed | `test/user_admin_test.rb` |
 | AUTH-097 | security | confirmed | `test/log_tables_test.rb` |
+| AUTH-098 | host contract | confirmed | `test/self_editable_user_attributes_test.rb` |
 
 **AUTH-030 Admin base rules.** Given a user with `admin: true` and no role, when `Ability.new(user)`,
 then `can?(:manage, :all)`, `cannot?(:create, Action)`, `can?(:update, action)` for an existing
@@ -207,6 +208,15 @@ user or for no user, then it cannot manage that model (no read, no write), whate
 show in RailsAdmin and answer through the API only to admins. New in 3.17.0
 ([#56](https://github.com/gabrieletassoni/thecore_auth_commons/issues/56), maintainer's decision
 2026-12-12).
+
+**AUTH-098 Self-editable User attributes.** Given nothing registered, a non-admin cannot update any
+User, their own included (as before). Given `ThecoreAuthCommons.allow_self_edit(:plant_id)` (a SPOT
+ATOM or the host), every signed-in user can update `plant_id` on their own record only: not `email`
+nor any other attribute, not another user's record; an admin still manages every user. Registering a
+privilege or identity column (`email`, `admin`, `roles`…), a Devise/LDAP/OAuth column or a name with password/token/secret raises
+`ArgumentError`. The JSON API enforces the attribute list from model_driven_api 3.26.0 (MDA-141). New
+in 3.18.0 ([#57](https://github.com/gabrieletassoni/thecore_auth_commons/issues/57), maintainer's
+decision 2026-12-15; MyShop `PUT users/<me> {user:{plant_id}}`).
 
 ## Local and LDAP sign-in
 
