@@ -16,9 +16,11 @@ module ThecoreAuthCommons
   # X-Forwarded-For sent straight to Puma by anyone, so each forged address would get its own count. A failure is only known from the
   # response, which is why this is a middleware and not a rack-attack rule.
   #
-  # Counters live in memory (ActiveSupport::Cache::MemoryStore, thread-safe, keys expire after two
-  # periods), in the test environment nowhere. Exact because every installation runs one Puma
-  # process (thecore ADR 0017, stage 2: no Redis); a restart resets them, which is accepted.
+  # The count is one per installation, whatever the number of Puma workers: it lives in the app's own
+  # PostgreSQL (LoginFailureCounts, #58; thecore ADR 0017, amendment 2026-12-22), and in this process's
+  # memory only while the table can't be used. In the test environment nothing is counted. It is
+  # read before the login and written after a failure, with no lock in between: requests already in
+  # flight when the limit is reached may still get through.
   class LoginFailureThrottle
     DEFAULT_LIMIT = 20
     PERIOD = 60 # seconds
@@ -52,7 +54,7 @@ module ThecoreAuthCommons
         # there nothing is counted unless a test sets a store (as this gem's own tests do).
         return ActiveSupport::Cache::NullStore.new if Rails.env.test?
 
-        ActiveSupport::Cache::MemoryStore.new
+        LoginFailureCounts.new
       end
     end
 

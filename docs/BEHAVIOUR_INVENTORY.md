@@ -631,7 +631,7 @@ result code was ignored and a truncated import reported success.
 `ThecoreAuthCommons::LoginFailureThrottle` (`lib/thecore_auth_commons/login_failure_throttle.rb`),
 a Rack middleware the engine inserts right after `ActionDispatch::RemoteIp`
 (`lib/thecore_auth_commons/engine.rb`; private ticket 6052, release/3 part of host ADR 0040 point 5;
-counters in memory since GitHub #11, thecore ADR 0017). Covered by
+counters in memory from GitHub #11 to 3.18.0, in PostgreSQL since #58, thecore ADR 0017). Covered by
 `test/login_failure_throttle_test.rb` (13 tests, not id-named). Read and checked against those
 tests (2026-12-12); Labs: every backend runs with `RAILS_RELATIVE_URL_ROOT` `/`, no
 `THECORE_LOGIN_FAILURES_PER_MINUTE` and Rails' default trusted proxies.
@@ -646,7 +646,7 @@ model_driven_api's API login answers 401 on a refusal, which this counts.
 | AUTH-087 | security | confirmed | `test/login_failure_throttle_test.rb`, `test/login_failure_throttle_paths_test.rb` |
 | AUTH-088 | security | confirmed | `test/login_failure_throttle_test.rb`, `test/login_failure_throttle_paths_test.rb` |
 | AUTH-089 | security | confirmed | `test/login_failure_throttle_test.rb` |
-| AUTH-090 | host contract | confirmed | `test/login_failure_throttle_test.rb` |
+| AUTH-090 | host contract | proposed | `test/login_failure_throttle_shared_counter_test.rb`, `test/login_failure_throttle_test.rb` |
 | AUTH-091 | security | confirmed | `test/login_failure_throttle_paths_test.rb` |
 | AUTH-092 | other | confirmed | `test/login_failure_throttle_paths_test.rb` |
 
@@ -669,11 +669,20 @@ trusted proxy (`config.action_dispatch.trusted_proxies`, Rails' private ranges b
 then `request.remote_ip` from X-Forwarded-For. A forged X-Forwarded-For sent from an untrusted
 address does not get a fresh count.
 
-**AUTH-090 Counters.** Then the counters live in one in-memory store per process, built once even
-under concurrent first requests (all failures of concurrent requests counted), keys expiring after
-2 minutes; a restart resets them; Redis is never used (`REDIS_URL`,
-`THECORE_LOGIN_THROTTLE_REDIS_URL` ignored). In the test environment nothing is counted unless a
-test sets `LoginFailureThrottle.store`.
+**AUTH-090 Counters.** Then the failures are counted in the app's own PostgreSQL (table
+`login_failure_counts`, one row per client IP and clock minute), so the limit holds on the sum of the
+failures of every process using that database, whatever the number of Puma workers, and concurrent
+failures are never lost. The count is read before the login and written after a failure, with no
+lock and no database connection held in between: requests already in flight when the limit is
+reached may still get through. A restart keeps the current minute's count; the first failure of an IP
+in a minute deletes the rows of earlier minutes. When the table can't be read or written (database
+down, migration not run yet) the login gets its own answer, each process counts in its own memory
+until the table is back, and one warning per minute and process is logged. With the limit at `0` the
+table is neither read nor written. Redis is never used (`REDIS_URL`,
+`THECORE_LOGIN_THROTTLE_REDIS_URL` ignored). In the test environment nothing is counted unless a test
+sets `LoginFailureThrottle.store`. Rewritten for
+[#58](https://github.com/gabrieletassoni/thecore_auth_commons/issues/58): until 3.18.0 each process
+had its own count in memory, so N workers allowed up to N times the limit.
 
 **AUTH-091 Paths watched.** Then the watched paths are matched after the `RAILS_RELATIVE_URL_ROOT`
 prefix the routes are drawn under (`/myapp/users/sign_in` with `/myapp/`), and they include

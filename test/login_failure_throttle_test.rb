@@ -137,7 +137,7 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
-  # S2.2 (thecore_background_jobs#5, ADR 0017): no Redis, every installation runs one Puma process.
+  # S2.2 (thecore_background_jobs#5, ADR 0017): no Redis; the count is in PostgreSQL (#58).
   test "AUTH-090 outside the test environment the limit triggers with no Redis available" do
     ThecoreAuthCommons::LoginFailureThrottle.store = nil
     log = StringIO.new
