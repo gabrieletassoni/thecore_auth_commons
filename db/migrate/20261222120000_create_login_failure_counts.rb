@@ -1,6 +1,6 @@
 # Failed logins per client IP and clock minute, counted by every Puma worker together (#58,
 # LoginFailureThrottle). Technical table with no model on purpose: it shows neither in RailsAdmin
-# nor in the API. Rows live for a couple of minutes.
+# nor in the API. The first failure of an IP in a minute deletes the expired rows.
 class CreateLoginFailureCounts < ActiveRecord::Migration[8.1]
   def change
     create_table :login_failure_counts, primary_key: [:ip, :minute] do |t|

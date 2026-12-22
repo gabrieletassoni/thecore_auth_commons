@@ -48,6 +48,7 @@ db/
     20261125150000_remove_admin_password_index_from_ldap_servers.rb
     20261209120000_create_otp_challenges.rb
     20261209170000_add_superseded_at_to_otp_challenges.rb  # OTP request limit: superseded codes kept to be counted
+    20261222120000_create_login_failure_counts.rb          # LoginFailureThrottle's shared count (no model)
 ```
 
 Root files of the ATOM CI line (thecore ADR 0011, 0012): `.github/workflows/gempush.yml` (thin caller

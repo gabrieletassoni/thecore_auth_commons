@@ -55,6 +55,28 @@ class LoginFailureThrottleSharedCounterTest < ActiveSupport::TestCase
     assert_equal 1, log.scan('counting in memory').size, log
   end
 
+  test 'AUTH-090 once the table is back the failures counted in memory still add up' do
+    connection = ActiveRecord::Base.connection
+    connection.rename_table(:login_failure_counts, :login_failure_counts_away)
+    5.times { attempt }
+    connection.rename_table(:login_failure_counts_away, :login_failure_counts)
+
+    assert_equal(([401] * 15) + [429], Array.new(16) { attempt })
+  ensure
+    if connection.table_exists?(:login_failure_counts_away)
+      connection.rename_table(:login_failure_counts_away, :login_failure_counts)
+    end
+  end
+
+  test 'AUTH-090 the next minute starts from zero' do
+    20.times { attempt }
+    assert_equal 429, attempt
+
+    travel 1.minute
+
+    assert_equal 401, attempt
+  end
+
   test 'AUTH-090 concurrent failures of several processes and threads are all counted' do
     with_limit(41) do
       in_parallel_processes(4) { Array.new(10) { Thread.new { attempt } }.each(&:join) }
@@ -68,6 +90,7 @@ class LoginFailureThrottleSharedCounterTest < ActiveSupport::TestCase
 
     assert_equal 429, attempt(ip: '2001:db8::5')
     assert_equal 401, attempt(ip: '2001:db8::6')
+    assert_equal 429, attempt(ip: '2001:db8::5'), 'the cleanup spares the current minute'
   end
 
   test 'AUTH-090 a restarted process finds the count of the current minute' do

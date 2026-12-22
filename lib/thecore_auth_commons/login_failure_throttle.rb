@@ -37,7 +37,7 @@ module ThecoreAuthCommons
       attr_writer :store
 
       # Built once: the first requests of a process arrive on several Puma threads at the same time,
-      # and two stores would split the count.
+      # and two stores would split what is counted in memory.
       def store
         @store || STORE_LOCK.synchronize { @store ||= build_store }
       end

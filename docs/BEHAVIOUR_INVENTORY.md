@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.17.0)
 - **Last full audit**: 2026-12-12 (3.15.0)
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53) · [Routes before Warden](#routes-before-warden) (confirmed) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53; AUTH-090 proposed, #58) · [Routes before Warden](#routes-before-warden) (confirmed) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -632,7 +632,8 @@ result code was ignored and a truncated import reported success.
 a Rack middleware the engine inserts right after `ActionDispatch::RemoteIp`
 (`lib/thecore_auth_commons/engine.rb`; private ticket 6052, release/3 part of host ADR 0040 point 5;
 counters in memory from GitHub #11 to 3.18.0, in PostgreSQL since #58, thecore ADR 0017). Covered by
-`test/login_failure_throttle_test.rb` (13 tests, not id-named). Read and checked against those
+`test/login_failure_throttle_test.rb`, `test/login_failure_throttle_paths_test.rb` and
+`test/login_failure_throttle_shared_counter_test.rb`. Read and checked against those
 tests (2026-12-12); Labs: every backend runs with `RAILS_RELATIVE_URL_ROOT` `/`, no
 `THECORE_LOGIN_FAILURES_PER_MINUTE` and Rails' default trusted proxies.
 
@@ -675,9 +676,9 @@ failures of every process using that database, whatever the number of Puma worke
 failures are never lost. The count is read before the login and written after a failure, with no
 lock and no database connection held in between: requests already in flight when the limit is
 reached may still get through. A restart keeps the current minute's count; the first failure of an IP
-in a minute deletes the rows of earlier minutes. When the table can't be read or written (database
+in a minute deletes the rows older than the previous minute. When the table can't be read or written (database
 down, migration not run yet) the login gets its own answer, each process counts in its own memory
-until the table is back, and one warning per minute and process is logged. With the limit at `0` the
+until the table is back (then the two counts add up), and one warning per minute and process is logged. With the limit at `0` the
 table is neither read nor written. Redis is never used (`REDIS_URL`,
 `THECORE_LOGIN_THROTTLE_REDIS_URL` ignored). In the test environment nothing is counted unless a test
 sets `LoginFailureThrottle.store`. Rewritten for

@@ -3,7 +3,7 @@
 ## [3.19.0] - 2026-12-22
 
 ### Fixed
-- **The failed-login limit holds per installation, whatever the number of Puma workers** (#58, AUTH-090): the count moves from each process's memory to the app's own PostgreSQL (table `login_failure_counts`, migration `CreateLoginFailureCounts`: run `thecore:db:update`). Until now N workers allowed up to N times `THECORE_LOGIN_FAILURES_PER_MINUTE` (measured with 5 workers and a limit of 20: 100 failed logins got through, now 20). A restart no longer resets the current minute. While the table can't be used (database down, migration not run yet) each process counts in memory, as before, and logs one warning a minute. Same variable, default, watched paths and `429` answer; no Redis, no new gem.
+- **The failed-login limit holds per installation, whatever the number of Puma workers** (#58, AUTH-090): the count moves from each process's memory to the app's own PostgreSQL (table `login_failure_counts`, migration `CreateLoginFailureCounts`: run `thecore:db:update`). Until now N workers allowed up to N times `THECORE_LOGIN_FAILURES_PER_MINUTE` (measured with 5 workers and a limit of 20: 100 failed logins got through, now 20; attempts already in flight when the limit is reached may still get through, as before). A restart no longer resets the current minute. While the table can't be used (database down, migration not run yet) each process counts in memory, as before, and logs one warning a minute. Same variable, default, watched paths and `429` answer; no Redis, no new gem.
 
 ## [3.18.0] - 2026-12-15
 

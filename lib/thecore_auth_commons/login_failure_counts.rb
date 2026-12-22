@@ -13,8 +13,6 @@ module ThecoreAuthCommons
   # counted in this process's memory instead, so the limit still holds here and the throttle never
   # turns a login into a 500. What memory holds is never in the table: the count is their sum.
   class LoginFailureCounts
-    EXPIRES_IN = 120 # seconds: the current minute's count is never dropped
-
     def initialize
       @memory = ActiveSupport::Cache::MemoryStore.new
       @warning_lock = Mutex.new
@@ -29,7 +27,7 @@ module ThecoreAuthCommons
       in_memory
     end
 
-    def increment(key, amount = 1, **)
+    def increment(key, amount = 1, expires_in: nil)
       ip, minute = split(key)
       failures = add_failures(ip, minute, amount)
       # Once per address and minute is enough to keep the table to the last minutes' addresses.
@@ -37,7 +35,7 @@ module ThecoreAuthCommons
       failures
     rescue StandardError => e
       warn_once_a_minute(e)
-      @memory.increment(key, amount, expires_in: EXPIRES_IN)
+      @memory.increment(key, amount, expires_in: expires_in)
     end
 
     private
@@ -72,10 +70,11 @@ module ThecoreAuthCommons
       SQL
     end
 
+    # The previous minute stays, for a process whose clock is a little behind this one's.
     # SKIP LOCKED: two processes deleting the same rows never wait for each other. Its own rescue: the
     # failure is already counted, a second count in memory would double it.
     def delete_expired(minute)
-      query(<<~SQL.squish, minute)
+      query(<<~SQL.squish, minute - 1)
         DELETE FROM login_failure_counts WHERE (ip, minute) IN
           (SELECT ip, minute FROM login_failure_counts WHERE minute < ? FOR UPDATE SKIP LOCKED)
       SQL
