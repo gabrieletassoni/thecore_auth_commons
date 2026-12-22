@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.17.0)
 - **Last full audit**: 2026-12-12 (3.15.0)
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53; AUTH-090 proposed, #58) · [Routes before Warden](#routes-before-warden) (confirmed) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53, #58) · [Routes before Warden](#routes-before-warden) (confirmed) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -647,7 +647,7 @@ model_driven_api's API login answers 401 on a refusal, which this counts.
 | AUTH-087 | security | confirmed | `test/login_failure_throttle_test.rb`, `test/login_failure_throttle_paths_test.rb` |
 | AUTH-088 | security | confirmed | `test/login_failure_throttle_test.rb`, `test/login_failure_throttle_paths_test.rb` |
 | AUTH-089 | security | confirmed | `test/login_failure_throttle_test.rb` |
-| AUTH-090 | host contract | proposed | `test/login_failure_throttle_shared_counter_test.rb`, `test/login_failure_throttle_test.rb` |
+| AUTH-090 | host contract | confirmed | `test/login_failure_throttle_shared_counter_test.rb`, `test/login_failure_throttle_test.rb` |
 | AUTH-091 | security | confirmed | `test/login_failure_throttle_paths_test.rb` |
 | AUTH-092 | other | confirmed | `test/login_failure_throttle_paths_test.rb` |
 
@@ -683,7 +683,8 @@ table is neither read nor written. Redis is never used (`REDIS_URL`,
 `THECORE_LOGIN_THROTTLE_REDIS_URL` ignored). In the test environment nothing is counted unless a test
 sets `LoginFailureThrottle.store`. Rewritten for
 [#58](https://github.com/gabrieletassoni/thecore_auth_commons/issues/58): until 3.18.0 each process
-had its own count in memory, so N workers allowed up to N times the limit.
+had its own count in memory, so N workers allowed up to N times the limit (maintainer's confirmation
+2026-12-22).
 
 **AUTH-091 Paths watched.** Then the watched paths are matched after the `RAILS_RELATIVE_URL_ROOT`
 prefix the routes are drawn under (`/myapp/users/sign_in` with `/myapp/`), and they include
