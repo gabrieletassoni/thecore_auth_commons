@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.20.0] - 2026-12-30
+
+### Added
+- `ThecoreAuthCommons.oauth_providers` (AUTH-099): the OmniAuth settings of each configured provider, in one place. The Users' sign-in registers its providers from it, unchanged; model_driven_api reads it for the OAuth sign-in of non-User subjects.
+
 ## [3.19.0] - 2026-12-22
 
 ### Fixed

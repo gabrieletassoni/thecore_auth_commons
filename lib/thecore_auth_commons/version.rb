@@ -1,3 +1,3 @@
 module ThecoreAuthCommons
-  VERSION = "3.19.0".freeze
+  VERSION = "3.20.0".freeze
 end
