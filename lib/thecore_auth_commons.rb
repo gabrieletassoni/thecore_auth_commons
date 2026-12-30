@@ -106,6 +106,9 @@ module ThecoreAuthCommons
       tenant_id: ENV.fetch("ENTRA_TENANT_ID"),
       scope: "openid profile email User.Read",
       response_type: "code",
+      # The account is always chosen, never the one left signed in on a shared PC. The strategy reads
+      # the prompt only here, unlike Google's.
+      authorize_params: { prompt: "select_account" },
       name: "microsoft"
     }
   end
