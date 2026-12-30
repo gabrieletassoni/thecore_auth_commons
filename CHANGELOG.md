@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.21.0] - 2026-12-30
+
+### Changed
+- The Entra ID sign-in always asks which account to use (`prompt=select_account`, AUTH-062), as Google's already did: on a shared PC nobody enters with the account a colleague left signed in. It holds for the Users' sign-in and for model_driven_api's non-User subjects.
+
 ## [3.20.0] - 2026-12-30
 
 ### Added

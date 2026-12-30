@@ -413,7 +413,7 @@ Callers outside this gem:
 
 **AUTH-062 Providers from the environment.** Given `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` and
 `ENTRA_TENANT_ID` all present, then the `entra_id` strategy is registered as `microsoft` (scope
-`openid profile email User.Read`, the tenant's endpoints); given `GOOGLE_CLIENT_ID` and
+`openid profile email User.Read`, prompt `select_account`, the tenant's endpoints); given `GOOGLE_CLIENT_ID` and
 `GOOGLE_CLIENT_SECRET`, the `google_oauth2` strategy as `google` (scope `email,profile`, prompt
 `select_account`, access `online`). With neither, `User.omniauth_providers` is `[]`,
 `oauth_vars?` is false and no callback route exists. The env is read at boot.

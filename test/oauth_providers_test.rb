@@ -47,8 +47,8 @@ class OauthProvidersTest < ActiveSupport::TestCase
     assert_equal '/users/auth/microsoft/callback', result['ROUTE_microsoft']
     start = URI(result['START_microsoft'])
     assert_includes start.path, '/tenant-1/'
-    assert_equal ['openid profile email User.Read', 'code'],
-                 Rack::Utils.parse_query(start.query).values_at('scope', 'response_type')
+    assert_equal ['openid profile email User.Read', 'code', 'select_account'],
+                 Rack::Utils.parse_query(start.query).values_at('scope', 'response_type', 'prompt')
   end
 
   test 'AUTH-062 a missing variable leaves the provider off' do
