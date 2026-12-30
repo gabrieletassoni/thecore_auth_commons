@@ -409,6 +409,7 @@ Callers outside this gem:
 | AUTH-069 | security | confirmed | `test/oauth_sign_in_test.rb` |
 | AUTH-070 | security | confirmed | `test/oauth_identity_test.rb` |
 | AUTH-071 | security | confirmed | `test/oauth_sign_in_test.rb` |
+| AUTH-099 | host contract | confirmed | `test/oauth_providers_test.rb` |
 
 **AUTH-062 Providers from the environment.** Given `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` and
 `ENTRA_TENANT_ID` all present, then the `entra_id` strategy is registered as `microsoft` (scope
@@ -416,6 +417,10 @@ Callers outside this gem:
 `GOOGLE_CLIENT_SECRET`, the `google_oauth2` strategy as `google` (scope `email,profile`, prompt
 `select_account`, access `online`). With neither, `User.omniauth_providers` is `[]`,
 `oauth_vars?` is false and no callback route exists. The env is read at boot.
+
+**AUTH-099 Provider settings for another stack.** `ThecoreAuthCommons.oauth_providers` answers
+`{ name => { strategy:, options: } }` for the providers AUTH-062 registers, and nothing for a provider
+whose variables are missing: model_driven_api registers the same providers for its non-User subjects.
 
 **AUTH-063 Request phase.** When the browser starts a provider sign-in at `/users/auth/:provider`,
 then only a POST with the session's authenticity token redirects to the provider; a GET doesn't

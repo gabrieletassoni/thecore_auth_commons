@@ -57,11 +57,43 @@ class OauthProvidersTest < ActiveSupport::TestCase
     assert_equal '', result['PROVIDERS']
   end
 
+  test 'AUTH-099 the settings of each configured provider, for another OmniAuth stack' do
+    entra = { 'ENTRA_CLIENT_ID' => 'eid', 'ENTRA_CLIENT_SECRET' => 'esecret', 'ENTRA_TENANT_ID' => 'tenant-1' }
+    with_provider_env('GOOGLE_CLIENT_ID' => 'gid', 'GOOGLE_CLIENT_SECRET' => 'gsecret', **entra) do
+      google, microsoft = ThecoreAuthCommons.oauth_providers.values_at('google', 'microsoft')
+
+      assert_equal :google_oauth2, google[:strategy]
+      assert_equal %w[gid gsecret google], google[:options].values_at(:client_id, :client_secret, :name)
+      assert_equal :entra_id, microsoft[:strategy]
+      assert_equal %w[eid tenant-1 microsoft], microsoft[:options].values_at(:client_id, :tenant_id, :name)
+    end
+  end
+
+  test 'AUTH-099 a provider without its variables has no settings' do
+    with_provider_env('GOOGLE_CLIENT_ID' => 'gid', 'GOOGLE_CLIENT_SECRET' => 'gsecret') do
+      assert_equal ['google'], ThecoreAuthCommons.oauth_providers.keys
+    end
+    with_provider_env({}) { assert_empty ThecoreAuthCommons.oauth_providers }
+  end
+
   private
 
+  PROVIDER_VARIABLES = %w[GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ENTRA_CLIENT_ID ENTRA_CLIENT_SECRET
+                          ENTRA_TENANT_ID].freeze
+  private_constant :PROVIDER_VARIABLES
+
+  def with_provider_env(values)
+    saved = ENV.to_h.slice(*PROVIDER_VARIABLES)
+    PROVIDER_VARIABLES.each { |name| ENV.delete(name) }
+    ENV.update(values)
+    yield
+  ensure
+    PROVIDER_VARIABLES.each { |name| ENV.delete(name) }
+    ENV.update(saved)
+  end
+
   def boot(env)
-    clean = %w[GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ENTRA_CLIENT_ID ENTRA_CLIENT_SECRET ENTRA_TENANT_ID]
-            .index_with { nil }
+    clean = PROVIDER_VARIABLES.index_with { nil }
     output, status = Open3.capture2e(clean.merge('RAILS_ENV' => 'test').merge(env), RbConfig.ruby, '-e', PROBE,
                                      chdir: ThecoreAuthCommons::Engine.root.to_s)
     assert status.success?, output

@@ -88,6 +88,41 @@ module ThecoreAuthCommons
     ENV["GOOGLE_CLIENT_ID"].present? && ENV["GOOGLE_CLIENT_SECRET"].present?
   end
 
+  # The OmniAuth settings of every provider the environment configures, by the name it takes in the
+  # sign-in paths: { "google" => { strategy:, options: } } (AUTH-099). The one place they are written:
+  # config/initializers/omniauth.rb registers them for the Users' sign-in, model_driven_api for the
+  # sign-in of its non-User subjects, under a path_prefix of its own.
+  def self.oauth_providers
+    providers = {}
+    providers["microsoft"] = { strategy: :entra_id, options: entra_id_options } if entra_id_vars?
+    providers["google"] = { strategy: :google_oauth2, options: google_oauth2_options } if google_oauth2_vars?
+    providers
+  end
+
+  def self.entra_id_options
+    {
+      client_id: ENV.fetch("ENTRA_CLIENT_ID"),
+      client_secret: ENV.fetch("ENTRA_CLIENT_SECRET"),
+      tenant_id: ENV.fetch("ENTRA_TENANT_ID"),
+      scope: "openid profile email User.Read",
+      response_type: "code",
+      name: "microsoft"
+    }
+  end
+  private_class_method :entra_id_options
+
+  def self.google_oauth2_options
+    {
+      client_id: ENV.fetch("GOOGLE_CLIENT_ID"),
+      client_secret: ENV.fetch("GOOGLE_CLIENT_SECRET"),
+      scope: "email,profile",
+      prompt: "select_account",
+      access_type: "online",
+      name: "google"
+    }
+  end
+  private_class_method :google_oauth2_options
+
   # The user an OAuth sign-in (web and model_driven_api callbacks) belongs to. With the provider's
   # uid: the user linked to provider + uid; else the user with that email (any letter case), linked
   # now unless it is already linked to another uid of the same provider (refused, AUTH-070). An
