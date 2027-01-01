@@ -249,4 +249,6 @@ $RECYCLE.BIN/
 
 # rubocop: downloaded cache of the ATOM CI line base
 .rubocop-https*
-/test/dummy/tmp/cache/
+
+# Dummy app runtime files: Rails writes its throwaway local_secret.txt there
+/test/dummy/tmp/
