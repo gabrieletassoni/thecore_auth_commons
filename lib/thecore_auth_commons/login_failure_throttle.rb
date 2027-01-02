@@ -30,6 +30,9 @@ module ThecoreAuthCommons
     # /api/vN/auth/<provider>/callback) (AUTH-091). Matched after RAILS_RELATIVE_URL_ROOT.
     LOGIN_POST_PATH = %r{\A/(users/sign_in|api/v\d+/authenticate)(\.json)?/?\z}
     OAUTH_CALLBACK_PATH = %r{\A(/users|/api/v\d+)?/auth/[^/]+/callback/?\z}
+    # model_driven_api's Registered device endpoints, watched only with THECORE_DEVICE_LOGIN=enabled: without
+    # it these paths are any other path of the API (AUTH-101, AUTH-102).
+    DEVICE_POST_PATH = %r{\A/api/v\d+/auth/device/(registration|challenge|session)(\.json)?/?\z}
     SIGN_IN_REDIRECT_PATH = %r{/users/sign_in/?\z}
     STORE_LOCK = Mutex.new
 
@@ -98,7 +101,12 @@ module ThecoreAuthCommons
 
     def login_attempt?(env)
       path = app_path(env)
-      (env["REQUEST_METHOD"] == "POST" && LOGIN_POST_PATH.match?(path)) || OAUTH_CALLBACK_PATH.match?(path)
+      (env["REQUEST_METHOD"] == "POST" && (LOGIN_POST_PATH.match?(path) || device_login?(path))) ||
+        OAUTH_CALLBACK_PATH.match?(path)
+    end
+
+    def device_login?(path)
+      DEVICE_POST_PATH.match?(path) && ENV["THECORE_DEVICE_LOGIN"] == "enabled"
     end
 
     # PATH_INFO without the RAILS_RELATIVE_URL_ROOT prefix the routes are drawn under (AUTH-091).
@@ -108,8 +116,11 @@ module ThecoreAuthCommons
       root.present? && path.start_with?("#{root}/") ? path.delete_prefix(root) : path
     end
 
-    # 401: a wrong password or a refused (locked) user, on the web form and on the API. An OAuth
-    # callback fails through OmniAuth (omniauth.error) or by sending the user back to the sign-in form.
+    # 401: a wrong password or a refused (locked) user, on the web form and on the API, or a device's code,
+    # key or challenge that is not good. A device's other refusals are no guess, so they don't count: 403
+    # (revoked, refused User) comes only after the code or the key is proved, 422 and 400 before they are
+    # tried (AUTH-101). An OAuth callback fails through OmniAuth (omniauth.error) or by sending the user
+    # back to the sign-in form.
     def failed?(env, status, headers, oauth_callback)
       return true if status.to_i == 401
       return false unless oauth_callback

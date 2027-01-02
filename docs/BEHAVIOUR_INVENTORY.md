@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_auth_commons, release line 3 (3.17.0)
 - **Last full audit**: 2026-12-12 (3.15.0)
-- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53, #58) · [Routes before Warden](#routes-before-warden) (confirmed) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
+- **Seams**: [Authorization, abilities and DB permissions](#authorization-abilities-and-db-permissions) (confirmed, #22-#29) · [Final abilities](#final-abilities) (confirmed, ui_ra #36) · [Local and LDAP sign-in](#local-and-ldap-sign-in) (confirmed, #31-#37) · [OAuth sign-in](#oauth-sign-in) (confirmed, #39-#41) · [LDAP servers](#ldap-servers) (confirmed, #43-#46) · [LDAP user import](#ldap-user-import) (confirmed, #48-#51) · [Failed-login limit](#failed-login-limit) (confirmed, #53, #58, #64) · [Routes before Warden](#routes-before-warden) (confirmed) · [Seeds and first admin](#seeds-and-first-admin) (confirmed) · Email OTP challenge (confirmed, #13) · User roles (`has_role?` only, #14)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -645,14 +645,16 @@ result code was ignored and a truncated import reported success.
 a Rack middleware the engine inserts right after `ActionDispatch::RemoteIp`
 (`lib/thecore_auth_commons/engine.rb`; private ticket 6052, release/3 part of host ADR 0040 point 5;
 counters in memory from GitHub #11 to 3.18.0, in PostgreSQL since #58, thecore ADR 0017). Covered by
-`test/login_failure_throttle_test.rb`, `test/login_failure_throttle_paths_test.rb` and
+`test/login_failure_throttle_test.rb`, `test/login_failure_throttle_paths_test.rb`,
+`test/login_failure_throttle_devices_test.rb` and
 `test/login_failure_throttle_shared_counter_test.rb`. Read and checked against those
 tests (2026-12-12); Labs: every backend runs with `RAILS_RELATIVE_URL_ROOT` `/`, no
 `THECORE_LOGIN_FAILURES_PER_MINUTE` and Rails' default trusted proxies.
 
 Callers outside this gem: the routes it watches come from thecore_ui_commons (`devise_for :users`,
 scoped under `RAILS_RELATIVE_URL_ROOT`) and model_driven_api (`POST /api/v2|v3/authenticate`, and,
-when OAuth is configured, `/auth/:provider/callback` and `/api/v2/auth/:provider/callback`);
+when OAuth is configured, `/auth/:provider/callback` and `/api/v2/auth/:provider/callback`, and, with
+device login, `POST /api/v2|v3/auth/device/registration|challenge|session`, its ADR 0010);
 model_driven_api's API login answers 401 on a refusal, which this counts.
 
 | id | risk | status | test |
@@ -663,12 +665,15 @@ model_driven_api's API login answers 401 on a refusal, which this counts.
 | AUTH-090 | host contract | confirmed | `test/login_failure_throttle_shared_counter_test.rb`, `test/login_failure_throttle_test.rb` |
 | AUTH-091 | security | confirmed | `test/login_failure_throttle_paths_test.rb` |
 | AUTH-092 | other | confirmed | `test/login_failure_throttle_paths_test.rb` |
+| AUTH-101 | security | confirmed | `test/login_failure_throttle_devices_test.rb` |
+| AUTH-102 | host contract | confirmed | `test/login_failure_throttle_devices_test.rb` |
 
 **AUTH-087 What counts.** When a request is `POST /users/sign_in`, `POST /api/v<N>/authenticate`
 (optionally `.json`, trailing slash) or any method on `/users/auth/<provider>/callback`, then a
 `401` answer counts as one failure for the client's IP, and so does an OAuth callback with
 `omniauth.error`/`omniauth.error.type` set or a 3xx to a path ending in `/users/sign_in`. Nothing
 else counts: successes, other statuses (a `500` included), other routes (the sign-in form's GET too).
+The Registered devices' endpoints are in AUTH-101.
 
 **AUTH-088 Limit and answer.** Given `THECORE_LOGIN_FAILURES_PER_MINUTE` (default `20`; `0` turns it
 off; a negative or non-numeric value means `20`), when an IP has that many failures in the current
@@ -712,6 +717,21 @@ secondi.` (`it`), `Too many failed login attempts: retry in 55 seconds.` (`en`, 
 `/api/` inside `{"error": …}`. Fixed in 3.16.0
 ([#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53)): before it the message was
 English in every locale.
+
+**AUTH-101 Registered devices.** Given `THECORE_DEVICE_LOGIN=enabled` (model_driven_api), when a `POST` to
+`/api/v<N>/auth/device/registration`, `challenge` or `session` (after `RAILS_RELATIVE_URL_ROOT`, as AUTH-091)
+answers `401` (`registration_code_invalid`, `device_key_unknown`, `device_challenge_invalid`), then it
+counts with the other failed logins of that IP, and over the limit the three endpoints answer the `429` of
+AUTH-088, the good calls too. Never counted: successes, so many terminals behind one address are not
+limited; `403` (`device_revoked` and `device_user_refused`, told only to who has proved the code or the key:
+a revoked terminal that keeps trying does not lock its office out; an Origin not in the list); `422`
+(`public_key_invalid`, answered before the code is tried) and `400`. New in
+[#64](https://github.com/gabrieletassoni/thecore_auth_commons/issues/64).
+
+**AUTH-102 No device login.** Given `THECORE_DEVICE_LOGIN` unset, blank or any other value, when a request
+goes to those paths, then it is neither counted nor limited: they are any other path of the API, which
+answers `401` to who has no session. The same holds, with device login too, for any other method or path
+under `auth/device/`.
 
 ## Routes before Warden
 

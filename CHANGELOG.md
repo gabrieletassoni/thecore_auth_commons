@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- The failed-login limit covers model_driven_api's Registered devices (#64, AUTH-101, AUTH-102): with `THECORE_DEVICE_LOGIN=enabled`, a `401` of `POST /api/vN/auth/device/registration`, `challenge` or `session` counts with the other failed logins of the same IP, and over `THECORE_LOGIN_FAILURES_PER_MINUTE` the three answer `429`. Successes never count, nor do the refusals that are no guess at a code or a key (`403`, `422`, `400`). Without device login nothing changes.
+
 ## [3.22.0] - 2027-01-02
 
 ### Changed
