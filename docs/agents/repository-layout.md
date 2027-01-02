@@ -29,9 +29,9 @@ config/initializers/
   final_abilities.rb                # FinalAbilities — empty module; engines' classes there are merged last (AUTH-029)
   concern_cancancan.rb              # ThecoreAuthCommonsCanCanCanConcern — Abilities::*, DB permissions, then FinalAbilities::* into Ability
   after_initialize.rb               # Includes ThecoreAuthCommonsCanCanCanConcern into Ability at boot
-  omniauth.rb                       # Registers Entra ID / Google providers when env vars present
+  omniauth.rb                       # Registers Entra ID (single tenant only) / Google providers when env vars present
 lib/
-  thecore_auth_commons.rb           # Module-level helpers: seed_first_admin, check_user, align_user, generate_secure_password, import_ldap_users_task, entra_id_vars?, google_oauth2_vars?
+  thecore_auth_commons.rb           # Module-level helpers: seed_first_admin, check_user, align_user, generate_secure_password, import_ldap_users_task, entra_id_vars?, shared_entra_tenant?, google_oauth2_vars?
   thecore_auth_commons/engine.rb    # Inserts the two middlewares below
   thecore_auth_commons/login_failure_counts.rb       # LoginFailureCounts: the throttle's count, in PostgreSQL (no model), memory as fallback
   thecore_auth_commons/login_failure_throttle.rb     # LoginFailureThrottle: per-IP failed-login limit, right after RemoteIp

@@ -379,7 +379,7 @@ decisions 2026-12-12).
 Sign-in through Microsoft Entra ID or Google. `config/initializers/omniauth.rb` (providers, each only
 when its env vars are set), `User`'s `:omniauthable` with `omniauth_providers`,
 `Users::OmniauthCallbacksController` (`app/controllers/users/omniauth_callbacks_controller.rb`),
-`ThecoreAuthCommons.check_user`, `oauth_vars?`, `entra_id_vars?`, `google_oauth2_vars?`
+`ThecoreAuthCommons.check_user`, `oauth_vars?`, `entra_id_vars?`, `shared_entra_tenant?`, `google_oauth2_vars?`
 (`lib/thecore_auth_commons.rb`). The locked-user case is covered by
 `test/locked_user_web_login_test.rb`, `check_user` by `test/check_user_test.rb`, the POST-only
 request phase by `test/omniauth_request_methods_test.rb` (GitHub #9). Probed in the Dummy app on
@@ -410,9 +410,10 @@ Callers outside this gem:
 | AUTH-070 | security | confirmed | `test/oauth_identity_test.rb` |
 | AUTH-071 | security | confirmed | `test/oauth_sign_in_test.rb` |
 | AUTH-099 | host contract | confirmed | `test/oauth_providers_test.rb` |
+| AUTH-100 | host contract | confirmed | `test/entra_single_tenant_test.rb` |
 
 **AUTH-062 Providers from the environment.** Given `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` and
-`ENTRA_TENANT_ID` all present, then the `entra_id` strategy is registered as `microsoft` (scope
+`ENTRA_TENANT_ID` all present, on a single tenant (AUTH-100), then the `entra_id` strategy is registered as `microsoft` (scope
 `openid profile email User.Read`, prompt `select_account`, the tenant's endpoints); given `GOOGLE_CLIENT_ID` and
 `GOOGLE_CLIENT_SECRET`, the `google_oauth2` strategy as `google` (scope `email,profile`, prompt
 `select_account`, access `online`). With neither, `User.omniauth_providers` is `[]`,
@@ -421,6 +422,13 @@ Callers outside this gem:
 **AUTH-099 Provider settings for another stack.** `ThecoreAuthCommons.oauth_providers` answers
 `{ name => { strategy:, options: } }` for the providers AUTH-062 registers, and nothing for a provider
 whose variables are missing: model_driven_api registers the same providers for its non-User subjects.
+
+**AUTH-100 Entra ID on a single tenant.** Given `ENTRA_TENANT_ID` is `common`, `organizations`,
+`consumers` or the id of `consumers` (`SHARED_ENTRA_TENANTS`; blanks around it and letter case ignored),
+then Entra ID is off as if its variables were missing (AUTH-062, AUTH-099): `entra_id_vars?` is false, no
+`microsoft` in `User.omniauth_providers` nor in `oauth_providers`, no callback route, the start redirects
+nowhere, and a warning in the log at boot says why. Google, if configured, stays. Any other tenant, by id or
+by domain, works as AUTH-062 says.
 
 **AUTH-063 Request phase.** When the browser starts a provider sign-in at `/users/auth/:provider`,
 then only a POST with the session's authenticity token redirects to the provider; a GET doesn't
@@ -461,8 +469,8 @@ Google `sub`, Entra ID tenant + object id), then the user linked to that provide
 whatever email the provider sends now; with no such user, the user with that email (any letter case)
 is linked (`users.oauth_provider`, `users.oauth_uid`, unique together) and signs in, unless it is
 already linked to another id of the same provider (refused like AUTH-067); a user OAuth creates
-(AUTH-071) is linked at once. `ENTRA_TENANT_ID` should be the customer's single tenant (the user
-guide says so). `check_user` without `uid:` (model_driven_api's API callback until its #13) matches by
+(AUTH-071) is linked at once. `ENTRA_TENANT_ID` is the customer's single tenant
+(AUTH-100). `check_user` without `uid:` (model_driven_api's API callback until its #13) matches by
 email only. Fixed in 3.16.0 ([#40](https://github.com/gabrieletassoni/thecore_auth_commons/issues/40),
 maintainer's decisions 2026-12-12: Google too): before it the user was matched by the email claim
 only.
