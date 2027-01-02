@@ -38,6 +38,36 @@ class LoginFailureThrottlePathsTest < ActiveSupport::TestCase
     assert_equal 401, call('/myapp/other', method: 'POST').first
   end
 
+  test 'AUTH-091 a path is watched however the router accepts it' do
+    ENV['THECORE_DEVICE_LOGIN'] = 'enabled'
+    %w[/users/sign_in /api/v2/authenticate /api/v3/auth/device/session /auth/google/callback
+       /api/v2/auth/google_oauth2/callback /users/auth/google_oauth2/callback].each_with_index do |path, i|
+      ip = "203.0.113.#{i + 1}"
+      20.times { call(path, method: 'POST', ip: ip) }
+
+      spellings(path).each { |spelling| assert_equal 429, call(spelling, method: 'POST', ip: ip).first, spelling }
+    end
+  ensure
+    ENV.delete('THECORE_DEVICE_LOGIN')
+  end
+
+  test 'AUTH-091 the prefix is found however the router accepts it' do
+    ENV['RAILS_RELATIVE_URL_ROOT'] = '/myapp/'
+    20.times { call('/myapp//users/sign_in', method: 'POST') }
+
+    assert_equal 429, call('//myapp/users//sign_in.html', method: 'POST').first
+    assert_equal 'application/json', call('//myapp//api/v2/authenticate', method: 'POST')[1]['content-type']
+  end
+
+  test 'AUTH-091 paths that only look like a login are not watched' do
+    20.times { call('/users/sign_in', method: 'POST') }
+
+    %w[/users/sign_in_again /users/sign_in/other /users/sign_in.a/b
+       /api/v2/authenticated /api/v2/authenticate/1].each do |path|
+      assert_equal 401, call(path, method: 'POST').first, path
+    end
+  end
+
   test 'AUTH-092 the answer is in the language the browser asks, English otherwise' do
     20.times { call('/users/sign_in', method: 'POST') }
 
@@ -68,8 +98,13 @@ class LoginFailureThrottlePathsTest < ActiveSupport::TestCase
 
   private
 
+  def spellings(path)
+    ["/#{path}", path.sub(%r{(?<=.)/}, '//'), "#{path}/", "#{path}//", "#{path}.json", "#{path}.html", "#{path}.xyz//"]
+  end
+
+  # PATH_INFO as the server gives it: env_for would read a leading // as a host.
   def call(path, method: 'GET', ip: '203.0.113.9', language: nil)
-    env = Rack::MockRequest.env_for(path, method: method, 'REMOTE_ADDR' => ip)
+    env = Rack::MockRequest.env_for('/', method: method, 'REMOTE_ADDR' => ip).merge('PATH_INFO' => path)
     env['HTTP_ACCEPT_LANGUAGE'] = language if language
     @throttle.call(env)
   end

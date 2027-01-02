@@ -27,12 +27,13 @@ module ThecoreAuthCommons
 
     # POST /users/sign_in and /api/vN/authenticate, any method on the OAuth callbacks: the web ones
     # (/users/auth/<provider>/callback) and model_driven_api's (/auth/<provider>/callback,
-    # /api/vN/auth/<provider>/callback) (AUTH-091). Matched after RAILS_RELATIVE_URL_ROOT.
-    LOGIN_POST_PATH = %r{\A/(users/sign_in|api/v\d+/authenticate)(\.json)?/?\z}
-    OAUTH_CALLBACK_PATH = %r{\A(/users|/api/v\d+)?/auth/[^/]+/callback/?\z}
+    # /api/vN/auth/<provider>/callback) (AUTH-091). Matched on #app_path, with any format a route takes.
+    FORMAT = %r{(\.[^/.?]+)?}
+    LOGIN_POST_PATH = %r{\A/(users/sign_in|api/v\d+/authenticate)#{FORMAT}\z}
+    OAUTH_CALLBACK_PATH = %r{\A(/users|/api/v\d+)?/auth/[^/]+/callback#{FORMAT}\z}
     # model_driven_api's Registered device endpoints, watched only with THECORE_DEVICE_LOGIN=enabled: without
     # it these paths are any other path of the API (AUTH-101, AUTH-102).
-    DEVICE_POST_PATH = %r{\A/api/v\d+/auth/device/(registration|challenge|session)(\.json)?/?\z}
+    DEVICE_POST_PATH = %r{\A/api/v\d+/auth/device/(registration|challenge|session)#{FORMAT}\z}
     SIGN_IN_REDIRECT_PATH = %r{/users/sign_in/?\z}
     STORE_LOCK = Mutex.new
 
@@ -109,9 +110,10 @@ module ThecoreAuthCommons
       DEVICE_POST_PATH.match?(path) && ENV["THECORE_DEVICE_LOGIN"] == "enabled"
     end
 
-    # PATH_INFO without the RAILS_RELATIVE_URL_ROOT prefix the routes are drawn under (AUTH-091).
+    # PATH_INFO as the router reads it (its own normalization), without the RAILS_RELATIVE_URL_ROOT prefix
+    # the routes are drawn under (AUTH-091).
     def app_path(env)
-      path = env["PATH_INFO"].to_s
+      path = ActionDispatch::Journey::Router::Utils.normalize_path(env["PATH_INFO"])
       root = ENV["RAILS_RELATIVE_URL_ROOT"].to_s.chomp("/")
       root.present? && path.start_with?("#{root}/") ? path.delete_prefix(root) : path
     end

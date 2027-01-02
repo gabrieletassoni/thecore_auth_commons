@@ -48,7 +48,8 @@ class Users::SessionsController < Devise::SessionsController
 
     self.resource = resource_class.new(sign_in_params)
     clean_up_passwords(resource)
-    respond_with_navigational(resource) { render :new, status: :unauthorized }
+    # Whatever format was asked: the failed-login limit counts the 401 (AUTH-047, AUTH-087).
+    render :new, status: :unauthorized, formats: [:html]
   end
 
   def sign_in_and_redirect(resource)

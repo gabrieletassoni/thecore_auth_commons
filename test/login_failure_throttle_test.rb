@@ -73,6 +73,23 @@ class LoginFailureThrottleTest < ActionDispatch::IntegrationTest
     assert_equal "application/json", response.media_type
   end
 
+  test "AUTH-087 refused logins count whatever the path's spelling and the format asked" do
+    attempts = [["/users//sign_in", nil], ["/users/sign_in.html", nil], ["/users/sign_in.json", nil],
+                ["/users/sign_in.xyz", nil],
+                ["/users/sign_in", "application/json"], ["/users/sign_in", "image/png"],
+                ["/users/sign_in", "text/vnd.turbo-stream.html"]]
+    with_env("THECORE_LOGIN_FAILURES_PER_MINUTE" => "1") do
+      attempts.each_with_index do |(path, accept), i|
+        env = { "REMOTE_ADDR" => "198.51.100.#{i + 1}", "HTTP_ACCEPT" => accept }.compact
+        post path, params: { user: { email: @user.email, password: "wrong" } }, env: env
+        assert_response :unauthorized, "#{path} #{accept}"
+
+        web_login PASSWORD, ip: "198.51.100.#{i + 1}"
+        assert_response :too_many_requests, "#{path} #{accept}"
+      end
+    end
+  end
+
   test "AUTH-089 a forged X-Forwarded-For from an untrusted address does not dodge the limit" do
     20.times { |i| web_login "wrong", ip: ATTACKER, forwarded_for: "192.0.2.#{i + 1}" }
 
