@@ -23,11 +23,11 @@ Provides authentication and role-based authorization for Rails applications in t
 | `GOOGLE_CLIENT_ID` | — | Google OAuth2 client ID |
 | `GOOGLE_CLIENT_SECRET` | — | Google OAuth2 client secret |
 | `OAUTH_ALLOWED_DOMAINS` | — (nobody) | Comma-separated email domains for which Google / Entra ID may create a user; unset, only existing users sign in through OAuth. Read at each sign-in |
-| `THECORE_LOGIN_FAILURES_PER_MINUTE` | `20` | Failed logins per IP per minute before `429`; `0` = off |
+| `THECORE_LOGIN_FAILURES_PER_MINUTE` | `20` | Failed logins per IP per minute before `429`, those of Registered devices included (model_driven_api, `THECORE_DEVICE_LOGIN=enabled`); `0` = off |
 | `BASE_DOMAIN` | `example.com` | Used to build the default admin email at seed time |
 | `ADMIN_PASSWORD` | — (random) | First admin's password at seed time; when unset the seed generates a random one and writes it to `storage/admin_initial_password` (see Seeding) |
 
-OmniAuth providers are registered only when their respective env vars are all present (Entra ID: and on a single tenant); all variables are read at boot except `OAUTH_ALLOWED_DOMAINS` and `THECORE_LOGIN_FAILURES_PER_MINUTE`. The user guide is `docs/AUTHENTICATION.md` on gabrieletassoni/thecore. A sign-in with a provider starts only with a POST carrying the CSRF token (`/users/auth/:provider`): Devise's "Sign in with …" button does that; a custom link must be a `button_to` or a form.
+OmniAuth providers are registered only when their respective env vars are all present (Entra ID: and on a single tenant); all variables are read at boot except `OAUTH_ALLOWED_DOMAINS`, `THECORE_LOGIN_FAILURES_PER_MINUTE` and, for that limit, `THECORE_DEVICE_LOGIN`. The user guide is `docs/AUTHENTICATION.md` on gabrieletassoni/thecore. A sign-in with a provider starts only with a POST carrying the CSRF token (`/users/auth/:provider`): Devise's "Sign in with …" button does that; a custom link must be a `button_to` or a form.
 
 ## Authorization model
 
