@@ -1,26 +1,11 @@
 # frozen_string_literal: true
 
 require 'test_helper'
-require 'open3'
+require_relative 'support/oauth_provider_environment'
 
-# AUTH-062: the providers come from the environment, read at boot, so each case boots the Dummy app
-# in its own process and reads RESULT_* markers (SimpleCov prints its summary at exit, merged into
-# every Ruby subprocess by the CI line: never read the last line).
+# AUTH-062, AUTH-099: the providers come from the environment.
 class OauthProvidersTest < ActiveSupport::TestCase
-  PROBE = <<~'RUBY'
-    ENV.delete('REDIS_URL')
-    require File.expand_path('test/dummy/config/environment', Dir.pwd)
-    helpers = Rails.application.routes.url_helpers
-    puts "RESULT_PROVIDERS=#{User.omniauth_providers.join(',')}"
-    puts "RESULT_OAUTH=#{ThecoreAuthCommons.oauth_vars?}"
-    %w[google microsoft].each do |name|
-      puts "RESULT_ROUTE_#{name}=#{helpers.public_send("user_#{name}_omniauth_callback_path") rescue 'none'}"
-      # The real stack; the token check of the start is AUTH-063's, switched off here.
-      OmniAuth.config.request_validation_phase = nil
-      env = Rack::MockRequest.env_for("/users/auth/#{name}", method: 'POST')
-      puts "RESULT_START_#{name}=#{Rails.application.call(env)[1]['location'] || 'none'}"
-    end
-  RUBY
+  include OauthProviderEnvironment
 
   test 'AUTH-062 no provider without their variables' do
     result = boot({})
@@ -41,7 +26,7 @@ class OauthProvidersTest < ActiveSupport::TestCase
   end
 
   test 'AUTH-062 Entra ID with its three variables, as microsoft, on the tenant' do
-    result = boot('ENTRA_CLIENT_ID' => 'eid', 'ENTRA_CLIENT_SECRET' => 'esecret', 'ENTRA_TENANT_ID' => 'tenant-1')
+    result = boot(ENTRA)
 
     assert_equal 'microsoft', result['PROVIDERS']
     assert_equal '/users/auth/microsoft/callback', result['ROUTE_microsoft']
@@ -49,6 +34,7 @@ class OauthProvidersTest < ActiveSupport::TestCase
     assert_includes start.path, '/tenant-1/'
     assert_equal ['openid profile email User.Read', 'code', 'select_account'],
                  Rack::Utils.parse_query(start.query).values_at('scope', 'response_type', 'prompt')
+    assert_equal '', result['LOG']
   end
 
   test 'AUTH-062 a missing variable leaves the provider off' do
@@ -58,8 +44,7 @@ class OauthProvidersTest < ActiveSupport::TestCase
   end
 
   test 'AUTH-099 the settings of each configured provider, for another OmniAuth stack' do
-    entra = { 'ENTRA_CLIENT_ID' => 'eid', 'ENTRA_CLIENT_SECRET' => 'esecret', 'ENTRA_TENANT_ID' => 'tenant-1' }
-    with_provider_env('GOOGLE_CLIENT_ID' => 'gid', 'GOOGLE_CLIENT_SECRET' => 'gsecret', **entra) do
+    with_provider_env('GOOGLE_CLIENT_ID' => 'gid', 'GOOGLE_CLIENT_SECRET' => 'gsecret', **ENTRA) do
       google, microsoft = ThecoreAuthCommons.oauth_providers.values_at('google', 'microsoft')
 
       assert_equal :google_oauth2, google[:strategy]
@@ -74,29 +59,5 @@ class OauthProvidersTest < ActiveSupport::TestCase
       assert_equal ['google'], ThecoreAuthCommons.oauth_providers.keys
     end
     with_provider_env({}) { assert_empty ThecoreAuthCommons.oauth_providers }
-  end
-
-  private
-
-  PROVIDER_VARIABLES = %w[GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ENTRA_CLIENT_ID ENTRA_CLIENT_SECRET
-                          ENTRA_TENANT_ID].freeze
-  private_constant :PROVIDER_VARIABLES
-
-  def with_provider_env(values)
-    saved = ENV.to_h.slice(*PROVIDER_VARIABLES)
-    PROVIDER_VARIABLES.each { |name| ENV.delete(name) }
-    ENV.update(values)
-    yield
-  ensure
-    PROVIDER_VARIABLES.each { |name| ENV.delete(name) }
-    ENV.update(saved)
-  end
-
-  def boot(env)
-    clean = PROVIDER_VARIABLES.index_with { nil }
-    output, status = Open3.capture2e(clean.merge('RAILS_ENV' => 'test').merge(env), RbConfig.ruby, '-e', PROBE,
-                                     chdir: ThecoreAuthCommons::Engine.root.to_s)
-    assert status.success?, output
-    output.lines.grep(/\ARESULT_/).to_h { |line| line.chomp.delete_prefix('RESULT_').split('=', 2) }
   end
 end

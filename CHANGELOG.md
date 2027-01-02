@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- Entra ID sign-in needs a single tenant, as for model_driven_api's API subjects (AUTH-100): with `ENTRA_TENANT_ID` set to `common`, `organizations`, `consumers` or the id of `consumers` (blanks and letter case ignored) the `microsoft` provider is not registered, no button, route or login method offers it, and a warning at boot says why. **Hosts: set `ENTRA_TENANT_ID` to your own directory (tenant) id.** A single tenant, Google, local and LDAP sign-in are unchanged. The list is `ThecoreAuthCommons::SHARED_ENTRA_TENANTS`.
+
 ## [3.21.0] - 2026-12-30
 
 ### Changed

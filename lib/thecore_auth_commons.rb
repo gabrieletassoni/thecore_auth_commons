@@ -80,8 +80,19 @@ module ThecoreAuthCommons
     entra_id_vars? || google_oauth2_vars?
   end
 
+  # Entra ID's endpoints open to accounts of any tenant, the last one being `consumers` by its id. The
+  # one list of them (AUTH-100).
+  SHARED_ENTRA_TENANTS = %w[common organizations consumers 9188040d-6c67-4c5b-b112-36a304b66dad].freeze
+
+  # Whether Entra ID is on: all three variables, and a single tenant (AUTH-100). Everything that offers
+  # or registers the provider asks here, or oauth_vars? and oauth_providers, which do.
   def self.entra_id_vars?
-    ENV["ENTRA_CLIENT_ID"].present? && ENV["ENTRA_CLIENT_SECRET"].present? && ENV["ENTRA_TENANT_ID"].present?
+    ENV["ENTRA_CLIENT_ID"].present? && ENV["ENTRA_CLIENT_SECRET"].present? && ENV["ENTRA_TENANT_ID"].present? &&
+      !shared_entra_tenant?
+  end
+
+  def self.shared_entra_tenant?
+    SHARED_ENTRA_TENANTS.include?(ENV["ENTRA_TENANT_ID"].to_s.strip.downcase)
   end
 
   def self.google_oauth2_vars?
