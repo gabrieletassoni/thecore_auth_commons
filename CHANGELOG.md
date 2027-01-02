@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [3.23.0] - 2027-01-02
+
+Security hardening of the failed-login limit. **Hosts: update.** No migration, no new setting.
+
+### Fixed
+- The failed-login limit recognises a login's path as Rails' router does (AUTH-091), on every path it watches.
+- The web login answers `401` with the sign-in form to every refusal, whatever format was asked (AUTH-047), so every refusal counts. A browser sees no difference; a client asking another format got an error page with another status.
+
 ### Added
 - The failed-login limit covers model_driven_api's Registered devices (#64, AUTH-101, AUTH-102): with `THECORE_DEVICE_LOGIN=enabled`, a `401` of `POST /api/vN/auth/device/registration`, `challenge` or `session` counts with the other failed logins of the same IP, and over `THECORE_LOGIN_FAILURES_PER_MINUTE` the three answer `429`. Successes never count, nor do the refusals that are no guess at a code or a key (`403`, `422`, `400`). Without device login nothing changes.
 

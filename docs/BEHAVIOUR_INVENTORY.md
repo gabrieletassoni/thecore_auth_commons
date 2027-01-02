@@ -247,7 +247,7 @@ Callers outside this gem:
 | id | risk | status | test |
 | --- | --- | --- | --- |
 | AUTH-046 | security | confirmed | `test/sign_in_test.rb` |
-| AUTH-047 | security | confirmed | `test/sign_in_test.rb` |
+| AUTH-047 | security | confirmed | `test/sign_in_test.rb`, `test/login_failure_throttle_test.rb` |
 | AUTH-048 | other | confirmed | `test/sign_in_test.rb` |
 | AUTH-049 | external integrations | confirmed | `test/ldap_sign_in_test.rb` |
 | AUTH-050 | external integrations | confirmed | `test/ldap_sign_in_test.rb` |
@@ -272,7 +272,8 @@ password, then `302` to the host's `after_sign_in_path_for`, flash `Signed in su
 
 **AUTH-047 Refusal.** When `POST /users/sign_in` with a wrong password, a blank password, an unknown
 email, or the right password of a locked user (local or LDAP), and no LDAP server authenticates it,
-then `401`, the sign-in form again, flash `Invalid credentials or password.`, nobody signed in.
+then `401`, the sign-in form again (HTML, whatever format was asked), flash `Invalid credentials or
+password.`, nobody signed in. Same answer for every format since 3.23.0.
 
 **AUTH-048 Malformed form.** When `POST /users/sign_in` comes without a `user` parameter, or with
 `user` as a String, then the answer is the wrong-password one (`401`, the form, `Invalid credentials
@@ -669,7 +670,7 @@ model_driven_api's API login answers 401 on a refusal, which this counts.
 | AUTH-102 | host contract | confirmed | `test/login_failure_throttle_devices_test.rb` |
 
 **AUTH-087 What counts.** When a request is `POST /users/sign_in`, `POST /api/v<N>/authenticate`
-(optionally `.json`, trailing slash) or any method on `/users/auth/<provider>/callback`, then a
+(however the router accepts the path, AUTH-091) or any method on `/users/auth/<provider>/callback`, then a
 `401` answer counts as one failure for the client's IP, and so does an OAuth callback with
 `omniauth.error`/`omniauth.error.type` set or a 3xx to a path ending in `/users/sign_in`. Nothing
 else counts: successes, other statuses (a `500` included), other routes (the sign-in form's GET too).
@@ -707,7 +708,8 @@ had its own count in memory, so N workers allowed up to N times the limit (maint
 **AUTH-091 Paths watched.** Then the watched paths are matched after the `RAILS_RELATIVE_URL_ROOT`
 prefix the routes are drawn under (`/myapp/users/sign_in` with `/myapp/`), and they include
 model_driven_api's OAuth callbacks (`/auth/<provider>/callback`, `/api/v<N>/auth/<provider>/callback`)
-next to the web ones. Fixed in 3.16.0
+next to the web ones. The path is read as Rails' router reads it (`Journey::Router::Utils.normalize_path`)
+and with any format suffix (since 3.23.0); a path that only starts like a login is not watched. Fixed in 3.16.0
 ([#53](https://github.com/gabrieletassoni/thecore_auth_commons/issues/53)): before it those were never
 counted nor limited.
 
